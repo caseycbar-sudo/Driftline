@@ -16,7 +16,7 @@ export async function PUT(request: Request) {
   if (isCrossSiteRequest(request)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const owner = await requireStaffRole("admin");
   if (!owner) return NextResponse.json({ error: "Owner access required" }, { status: 403 });
-  const parsed = parsePricing(body);
+  const parsed = parsePricing(body, await getPricing());
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   await savePricing(parsed.pricing, owner.email);
   return NextResponse.json(parsed.pricing);

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { menuPeopleFromName } from "../pricing-core";
 import type { SessionRequest } from "../../db/requests";
 import type { ScheduleEvent } from "../../db/schedule";
 import { BUSINESS_PHONE, STATUS_LABELS, insideCancelWindow } from "../request-core";
@@ -101,7 +102,7 @@ export default function Overview({
                   <li key={dish}>{dish}</li>
                 ))}
               </ul>
-              <p className="acct-note">Groceries are billed at cost after the visit, with a photo of the receipt.</p>
+              <p className="acct-note">{menuPeopleFromName(shown.packageName) ? "Groceries are included in your price." : "Groceries are billed at cost after the visit, with a photo of the receipt."}</p>
             </>
           ) : (
             <p className="acct-big">Your chosen dishes will show here once you send a request.</p>

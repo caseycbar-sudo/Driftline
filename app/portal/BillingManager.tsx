@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { priceMenu } from "../request-core";
+import type { MenuPricing, Pricing } from "../pricing-core";
 import "./OwnerTools.css";
 
 type Payment = {
@@ -24,7 +26,28 @@ type Unbilled = { id: number; serviceDate: string; household: string; customerEm
 type Data = { configured: boolean; environment: string; payments: Payment[]; unbilled: Unbilled[]; customers: CustomerCard[] };
 type Action = "retry" | "approve" | "check" | "cancel" | "mark_paid" | "mark_failed";
 type Pkg = { name: string; portions: number; price: string; note: string; featured: boolean };
-type PricesForm = { mealPrep: Pkg[]; pantryKit: string; privateChef: { perGuest: string; minGuests: string; smallTableMin: string } };
+type TierForm = { key: string; name: string; perPortion: string };
+type MenuForm = { enabled: boolean; visitFee: string; extraEntree: string; tiers: TierForm[]; categoryTier: Record<string, string>; dishTier: Record<string, string> };
+type PricesForm = { mealPrep: Pkg[]; menu: MenuForm; pantryKit: string; privateChef: { perGuest: string; minGuests: string; smallTableMin: string } };
+type MenuDish = { id: number; title: string; category: string };
+
+const dollarText = (cents: number) => String(cents / 100);
+const menuToForm = (m: MenuPricing): MenuForm => ({
+  enabled: m.enabled,
+  visitFee: dollarText(m.visitFeeCents),
+  extraEntree: dollarText(m.extraEntreeCents),
+  tiers: m.tiers.map((t) => ({ key: t.key, name: t.name, perPortion: dollarText(t.perPortionCents) })),
+  categoryTier: m.categoryTier,
+  dishTier: m.dishTier,
+});
+/** The form as menu prices in cents, for the example prices, or null while a field is blank or wrong. */
+function formToMenu(f: MenuForm): MenuPricing | null {
+  const cents = (v: string) => Math.round(Number(v) * 100);
+  const visitFeeCents = cents(f.visitFee), extraEntreeCents = cents(f.extraEntree);
+  const tiers = f.tiers.map((t) => ({ key: t.key, name: t.name, perPortionCents: cents(t.perPortion) }));
+  if (![visitFeeCents, extraEntreeCents, ...tiers.map((t) => t.perPortionCents)].every((n) => Number.isFinite(n) && n >= 0) || !tiers.length) return null;
+  return { enabled: f.enabled, visitFeeCents, extraEntreeCents, tiers, categoryTier: f.categoryTier, dishTier: f.dishTier };
+}
 
 const money = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const day = (iso: string) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
@@ -49,6 +72,7 @@ export default function BillingManager() {
   const [sending, setSending] = useState(false);
   const [prices, setPrices] = useState<PricesForm | null>(null);
   const [priceMessage, setPriceMessage] = useState("");
+  const [menuDishes, setMenuDishes] = useState<MenuDish[]>([]);
 
   const load = useCallback(() => {
     fetch("/api/admin/billing", { cache: "no-store" })
@@ -64,10 +88,12 @@ export default function BillingManager() {
         (p: {
           mealPrep: { name: string; portions: number; priceCents: number; note: string; featured: boolean }[];
           pantryKitCents?: number;
+          menu?: MenuPricing;
           privateChef: { perGuestCents: number; minGuests: number; smallTableMinCents: number };
         }) =>
           setPrices({
             mealPrep: p.mealPrep.map((m) => ({ ...m, price: String(m.priceCents / 100) })),
+            menu: menuToForm(p.menu ?? { enabled: false, visitFeeCents: 16000, extraEntreeCents: 2000, tiers: [{ key: "everyday", name: "Everyday", perPortionCents: 800 }], categoryTier: {}, dishTier: {} }),
             pantryKit: String((p.pantryKitCents ?? 900) / 100),
             privateChef: {
               perGuest: String(p.privateChef.perGuestCents / 100),
@@ -161,6 +187,16 @@ export default function BillingManager() {
     const body = (await response.json().catch(() => ({}))) as { error?: string };
     setPriceMessage(response.ok ? "Saved. The website shows the new prices now." : body.error || "Couldn't save prices.");
   }
+  useEffect(() => {
+    fetch("/api/cookbook", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { recipes?: { id: number; title: string; side: string; category: string; active: boolean }[] }) =>
+        setMenuDishes((d.recipes ?? []).filter((r) => r.side === "meal-prep" && r.active !== false).map((r) => ({ id: r.id, title: r.title, category: r.category }))),
+      )
+      .catch(() => {});
+  }, []);
+  const setMenu = (patch: Partial<MenuForm>) => setPrices((p) => (p ? { ...p, menu: { ...p.menu, ...patch } } : p));
+  const setTier = (i: number, patch: Partial<TierForm>) => setPrices((p) => (p ? { ...p, menu: { ...p.menu, tiers: p.menu.tiers.map((t, j) => (j === i ? { ...t, ...patch } : t)) } } : p));
   const setPkg = (i: number, patch: Partial<Pkg>) =>
     setPrices((p) => (p ? { ...p, mealPrep: p.mealPrep.map((m, j) => (j === i ? { ...m, ...patch } : patch.featured ? { ...m, featured: false } : m)) } : p));
 
@@ -411,7 +447,14 @@ export default function BillingManager() {
             <small>YOUR PRICES</small>
             <h2 className="owner-h2">Prices on the website</h2>
             <p className="owner-note">Changes show on the website right away and apply to new charges.</p>
+            <MenuPriceEditor
+              form={prices.menu}
+              dishes={menuDishes}
+              setMenu={setMenu}
+              setTier={setTier}
+            />
             <h3>Weekly meal prep packages (per visit, plus groceries)</h3>
+            <p className="owner-note">{prices.menu.enabled ? "Menu pricing is on, so these packages are no longer used for new requests." : "These packages are used while menu pricing is off."}</p>
             {prices.mealPrep.map((m, i) => (
               <div className="price-row" key={i}>
                 <input aria-label="Package name" value={m.name} onChange={(e) => setPkg(i, { name: e.target.value })} />
@@ -508,5 +551,133 @@ export default function BillingManager() {
         ) : null}
       </div>
     </>
+  );
+}
+
+/** Visit fee plus a price per portion for each dish tier. Groceries are inside those prices. */
+function MenuPriceEditor({
+  form,
+  dishes,
+  setMenu,
+  setTier,
+}: {
+  form: MenuForm;
+  dishes: MenuDish[];
+  setMenu: (patch: Partial<MenuForm>) => void;
+  setTier: (i: number, patch: Partial<TierForm>) => void;
+}) {
+  const categories = [...new Set(dishes.map((d) => d.category).filter(Boolean))].sort();
+  const menu = formToMenu(form);
+  const base = { menu } as unknown as Pricing;
+  /** A typical menu for the example prices: three dishes from the first tier's categories, or the first three dishes. */
+  const sample = (people: number) => {
+    if (!menu) return null;
+    const pool = dishes.filter((d) => !/^desserts$/i.test(d.category));
+    const pick = (pool.length >= 3 ? pool : [{ id: 1, category: "" }, { id: 2, category: "" }, { id: 3, category: "" }]).slice(0, 3);
+    return priceMenu(pick.map((d) => ({ id: d.id, category: d.category })), people, base);
+  };
+  const setCategoryTier = (category: string, key: string) => {
+    const next = { ...form.categoryTier };
+    if (key) next[category.toLowerCase()] = key;
+    else delete next[category.toLowerCase()];
+    setMenu({ categoryTier: next });
+  };
+  const setDishTier = (id: number, key: string) => {
+    const next = { ...form.dishTier };
+    if (key) next[String(id)] = key;
+    else delete next[String(id)];
+    setMenu({ dishTier: next });
+  };
+  return (
+    <div className="menu-price-editor">
+      <h3>Menu pricing: a visit fee plus the dishes, groceries included</h3>
+      <p className="owner-note">
+        Customers pick their dishes and see one total. Your visit fee pays for shopping, cooking, labeling, cleanup and travel. Each dish is priced per portion, with the groceries inside that price. The chef&apos;s grocery receipt is still saved so you can see your real food cost, but it is not added to the customer&apos;s charge.
+      </p>
+      <label className="price-featured">
+        <input type="checkbox" checked={form.enabled} onChange={(e) => setMenu({ enabled: e.target.checked })} />
+        Turn on menu pricing for new requests (visits already booked keep their price)
+      </label>
+      <div className="price-row pc">
+        <label>
+          Visit fee
+          <span className="money-field">
+            <b>$</b>
+            <input inputMode="decimal" value={form.visitFee} onChange={(e) => setMenu({ visitFee: e.target.value })} />
+          </span>
+        </label>
+        <label>
+          Added for each entrée past 3
+          <span className="money-field">
+            <b>$</b>
+            <input inputMode="decimal" value={form.extraEntree} onChange={(e) => setMenu({ extraEntree: e.target.value })} />
+          </span>
+        </label>
+      </div>
+      <h4>Dish price tiers (per portion, groceries included)</h4>
+      {form.tiers.map((t, i) => (
+        <div className="price-row" key={t.key}>
+          <input aria-label="Tier name" value={t.name} onChange={(e) => setTier(i, { name: e.target.value })} />
+          <span className="money-field">
+            <b>$</b>
+            <input aria-label="Price per portion" inputMode="decimal" value={t.perPortion} onChange={(e) => setTier(i, { perPortion: e.target.value })} />
+          </span>
+          per portion{i === 0 ? " (used for any dish without a tier)" : ""}
+        </div>
+      ))}
+      {categories.length ? (
+        <>
+          <h4>Which tier each cookbook category uses</h4>
+          {categories.map((c) => (
+            <div className="price-row" key={c}>
+              <span>{c}</span>
+              <select aria-label={`Tier for ${c}`} value={form.categoryTier[c.toLowerCase()] ?? ""} onChange={(e) => setCategoryTier(c, e.target.value)}>
+                <option value="">{form.tiers[0]?.name || "Default"} (default)</option>
+                {form.tiers.slice(1).map((t) => (
+                  <option key={t.key} value={t.key}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+          <details>
+            <summary>Move a single dish to a different tier</summary>
+            {dishes.map((d) => (
+              <div className="price-row" key={d.id}>
+                <span>
+                  {d.title} <small>({d.category})</small>
+                </span>
+                <select aria-label={`Tier for ${d.title}`} value={form.dishTier[String(d.id)] ?? ""} onChange={(e) => setDishTier(d.id, e.target.value)}>
+                  <option value="">Use the category&apos;s tier</option>
+                  {form.tiers.map((t) => (
+                    <option key={t.key} value={t.key}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </details>
+        </>
+      ) : null}
+      <h4>What a customer would pay (3 entrées from the first dishes in your cookbook)</h4>
+      <ul className="billing-list compact">
+        {[1, 2, 4, 6].map((people) => {
+          const q = sample(people);
+          return (
+            <li key={people}>
+              <div>
+                <strong>
+                  {people} {people === 1 ? "person" : "people"}
+                </strong>
+                <span>{q ? `${q.portions} portions` : ""}</span>
+              </div>
+              <em>{q ? money(q.totalCents) : "Check the prices above"}</em>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

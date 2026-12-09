@@ -40,6 +40,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
     <PlanBuilder
       dishes={dishes}
       packages={pricing.mealPrep.map((p) => ({ name: p.name, portions: p.portions, priceCents: p.priceCents }))}
+      menu={pricing.menu}
       initialItems={items}
       initialPeople={people}
       editId={editId}
