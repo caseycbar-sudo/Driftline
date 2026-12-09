@@ -10,7 +10,8 @@ import { squareConfig } from "../../square";
 import { createInquiry } from "../../../db/private-chef";
 import { notifyNewInquiry } from "../../notify";
 import { unavailableBetween } from "../../../db/availability";
-import { BUSINESS_PHONE, earliestDate, insideCancelWindow, isDessertCategory, isOpenForCustomerChange, latestDate, parseRequestInput, planFor, profileGaps } from "../../request-core";
+import { BUSINESS_PHONE, earliestDate, insideCancelWindow, isDessertCategory, isOpenForCustomerChange, latestDate, parseRequestInput, planFor, priceMenu, profileGaps } from "../../request-core";
+import { menuPackageName } from "../../pricing-core";
 import { notifyCustomerCancelled, notifyOwnerLateChangeAttempt, notifyRequestSubmitted } from "../../request-emails";
 import { customerView } from "../../request-view";
 import { unreadByRequest } from "../../../db/messages";
@@ -89,13 +90,30 @@ export async function POST(request: Request) {
     if (!recipe) return fail("One of those dishes isn't on the meal prep menu any more.", 400, "menu");
     dishes.push(recipe.title);
   }
-  const plan = planFor(input.entrees, input.people, pricing)!;
+  // Menu pricing: the visit fee plus each dish at its tier price, groceries included.
+  // Packages: the smallest package that holds the portions (groceries are billed on top).
+  let packageName: string;
+  let priceCents: number;
+  if (pricing.menu.enabled) {
+    const quote = priceMenu(
+      input.recipeIds.map((id) => ({ id, category: cookbook.find((r) => r.id === id)?.category ?? "" })),
+      input.people,
+      pricing,
+    );
+    if (!quote) return fail("We couldn't price that menu. Try fewer dishes or people.", 400, "menu");
+    packageName = menuPackageName(input.people);
+    priceCents = quote.totalCents;
+  } else {
+    const plan = planFor(input.entrees, input.people, pricing)!;
+    packageName = plan.package.name;
+    priceCents = plan.package.priceCents;
+  }
   const data = {
     recipeIds: input.recipeIds,
     dishes,
     people: input.people,
-    packageName: plan.package.name,
-    priceCents: plan.package.priceCents,
+    packageName,
+    priceCents,
     address: input.address || profile.streetAddress,
     city: input.city,
     windows: input.windows,

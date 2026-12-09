@@ -7,7 +7,7 @@ import { getRequest } from "../../../db/requests";
 import { squareConfig } from "../../square";
 import { billingProfileFor } from "../../billing";
 import { unavailableBetween } from "../../../db/availability";
-import { DEFAULT_PEOPLE, firstBookableDate, isDessertCategory, latestDate, menuProblem, planFor, profileGaps } from "../../request-core";
+import { DEFAULT_PEOPLE, firstBookableDate, isDessertCategory, latestDate, menuProblem, planFor, priceMenu, profileGaps } from "../../request-core";
 import ScheduleForm from "./ScheduleForm";
 import { backdropImages } from "../backdrop-images";
 import "../account.css";
@@ -24,7 +24,10 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const people = Number(params.people) || DEFAULT_PEOPLE;
   const desserts = dishes.filter((d) => isDessertCategory(d.category)).length;
   const entrees = dishes.length - desserts;
-  const plan = menuProblem(entrees, desserts) ? null : planFor(entrees, people, pricing);
+  // Menu pricing: the visit fee plus each dish, groceries included. Otherwise the smallest package that holds the menu.
+  const menuQuote = pricing.menu.enabled ? priceMenu(dishes.map((d) => ({ id: d.id, category: d.category })), people, pricing) : null;
+  const packagePlan = pricing.menu.enabled || menuProblem(entrees, desserts) ? null : planFor(entrees, people, pricing);
+  const plan = menuQuote ? { name: "Your menu", priceCents: menuQuote.totalCents } : packagePlan ? { name: packagePlan.package.name, priceCents: packagePlan.package.priceCents } : null;
   if (!plan) redirect(`/account/plan${params.edit ? `?edit=${params.edit}` : ""}`);
 
   let editId = 0;
@@ -51,8 +54,9 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
       dishes={dishes.map((d) => d.title)}
       dessert={dishes.find((d) => isDessertCategory(d.category))?.title ?? ""}
       people={people}
-      planName={plan.package.name}
-      priceCents={plan.package.priceCents}
+      planName={plan.name}
+      priceCents={plan.priceCents}
+      groceriesIncluded={Boolean(menuQuote)}
       editId={editId}
       initial={initial}
       profile={{ address: profile.streetAddress, city: profile.city, accessNotes: profile.accessNotes, kitchenNotes: profile.kitchenNotes, gaps: profileGaps(profile) }}

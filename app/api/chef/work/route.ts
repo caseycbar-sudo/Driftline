@@ -4,14 +4,14 @@ import { isCrossSiteRequest } from "../../../auth-core";
 import { getEvent, listEvents, patchEvent, setChefEventStatus, setChefResponse } from "../../../../db/schedule";
 import { getRequestForEvent, patchRequest } from "../../../../db/requests";
 import { notifyChefCantMakeIt, notifyChefDeclined, notifyChefRunningLate, notifyConfirmed } from "../../../request-emails";
-import { chefMaySeeAddress } from "../../../request-core";
+import { PORTIONS_PER_DISH_PER_PERSON, chefMaySeeAddress } from "../../../request-core";
 import { addMileage, listTimeEntries, toggleTimeEntry } from "../../../../db/timecards";
 import { getCustomer } from "../../../../db/customers";
 import { getMealPlan } from "../../../../db/meals";
 import { listPantry } from "../../../../db/pantry";
 import { getPricing } from "../../../../db/pricing";
 import { getCookbook } from "../../../../db/cookbook";
-import { findPackage } from "../../../pricing-core";
+import { findPackage, menuPeopleFromName } from "../../../pricing-core";
 import { isRealDate, mapsLink, telLink } from "../../../schedule-core";
 import { oregonToday } from "../../../oregon-time";
 
@@ -50,11 +50,15 @@ export async function GET(request: Request) {
       // How many portions to make of each dish: the package's portions spread over the dishes,
       // or one per guest for dinners and catering.
       const dishCount = Math.max(1, event.dishes.length);
+      // A menu-priced visit makes the same number of portions of every dish: each person gets that many.
+      const menuPeople = event.serviceType === "meal_prep" ? menuPeopleFromName(event.packageName) : null;
       const portionsPerDish = event.guestCount
         ? event.guestCount
-        : pkg
-          ? Math.max(1, Math.round(pkg.portions / dishCount))
-          : 0;
+        : menuPeople
+          ? menuPeople * PORTIONS_PER_DISH_PER_PERSON
+          : pkg
+            ? Math.max(1, Math.round(pkg.portions / dishCount))
+            : 0;
 
       const dishDetails = event.dishes.map((title) => {
         const cookbook = recipes.find((recipe) => recipe.title === title);
@@ -108,7 +112,7 @@ export async function GET(request: Request) {
         dishDetails,
         pantry: pantry.map((item) => ({ itemKey: item.itemKey, name: item.name, note: item.note })),
         portionsPerDish,
-        packagePortions: pkg?.portions ?? 0,
+        packagePortions: pkg?.portions ?? (menuPeopleFromName(event.packageName) ? menuPeopleFromName(event.packageName)! * PORTIONS_PER_DISH_PER_PERSON * dishCount : 0),
         addressHeld,
         visit: {
           address,

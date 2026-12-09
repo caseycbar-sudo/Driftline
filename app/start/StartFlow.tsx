@@ -3,9 +3,10 @@
 import { useState } from "react";
 import BrandLogo from "../BrandLogo";
 import SignInForm from "../signin/SignInForm";
-import { dollars, type MealPrepPackage } from "../pricing-core";
+import type { Pricing } from "../pricing-core";
+import { dollars, type MealPrepPackage, type MenuPricing } from "../pricing-core";
 import Link from "next/link";
-import { BUSINESS_PHONE, startPick } from "../request-core";
+import { BUSINESS_PHONE, menuStartingPrice, startPick } from "../request-core";
 import { HOUSEHOLD_SIZES, afterSignupPath } from "../start-core";
 
 type Step = "welcome" | "what" | "people" | "plan" | "account";
@@ -14,16 +15,20 @@ const TEXT_HREF = `sms:+1${BUSINESS_PHONE.replace(/\D/g, "")}`;
 
 export default function StartFlow({
   packages,
+  menu,
   pantryKit,
   googleEnabled,
 }: {
   packages: MealPrepPackage[];
+  menu: MenuPricing;
   pantryKit: number;
   googleEnabled: boolean;
 }) {
   const [step, setStep] = useState<Step>("welcome");
   const [people, setPeople] = useState(2);
-  const pick = startPick(packages, people);
+  const menuOn = menu.enabled;
+  const pick = menuOn ? null : startPick(packages, people);
+  const from = menuOn ? menuStartingPrice({ menu } as Pricing, people) : null;
   const stepNumber = { welcome: 0, what: 1, people: 2, plan: 3, account: 4 }[step];
 
   return (
@@ -121,7 +126,28 @@ export default function StartFlow({
             <p className="dp-eyebrow">
               <span aria-hidden="true" /> Your plan for {people === 1 ? "1 person" : `${people} people`}
             </p>
-            {pick ? (
+            {from ? (
+              <>
+                <h1 className="dp-start-q">
+                  Your <em>weekly menu</em>
+                </h1>
+                <div className="dp-start-price">
+                  <b>From {dollars(from.totalCents)}</b>
+                  <span>per visit, groceries included</span>
+                </div>
+                <ul className="dp-start-list">
+                  <li>You pick 3 to 5 dishes from our cookbook. The price is a visit fee ({dollars(menu.visitFeeCents)}) plus each dish.</li>
+                  <li>
+                    That price is for 3 {menu.tiers[0]?.name.toLowerCase()} entrées, {from.portions} portions for {people === 1 ? "you" : `your ${people}`}. Premium dishes and a dessert cost a little more, and you see your exact total as you choose.
+                  </li>
+                  <li>Your chef shops, cooks in your kitchen, portions and labels everything, and cleans up. Groceries and spices are included.</li>
+                </ul>
+                <button className="dp-start-big" onClick={() => setStep("account")}>
+                  Pick my dishes <span aria-hidden="true">→</span>
+                </button>
+                <p className="dp-start-fine">Next we just need your email, so your choices are saved.</p>
+              </>
+            ) : pick ? (
               <>
                 <h1 className="dp-start-q">
                   The <em>{pick.pkg.name}</em> plan

@@ -3,7 +3,7 @@
  * pages, the admin inbox and the server. Pure functions only (no database or
  * framework imports) so they can be unit tested.
  */
-import type { MealPrepPackage, Pricing } from "./pricing-core";
+import type { DishTier, MealPrepPackage, Pricing } from "./pricing-core";
 
 /** Every meal prep plan is 3 to 5 entrées, plus 1 dessert (optional, and it doesn't change the price). */
 export const MIN_ENTREES = 3;
@@ -97,6 +97,54 @@ export function planFor(items: number, people: number, pricing: Pricing): Plan |
   const portionsNeeded = portionsFor(items, people);
   const pkg = [...pricing.mealPrep].sort((a, b) => a.portions - b.portions).find((p) => p.portions >= portionsNeeded);
   return pkg ? { package: pkg, portionsNeeded } : null;
+}
+
+/* ------------------------------------------------------ menu pricing */
+
+export type MenuDish = { id: number; category: string };
+export type MenuLine = { id: number; tier: string; portions: number; perPortionCents: number; totalCents: number };
+export type MenuQuote = {
+  people: number;
+  entrees: number;
+  portions: number;
+  visitFeeCents: number;
+  extraEntreeCents: number;
+  lines: MenuLine[];
+  totalCents: number;
+};
+
+/** The tier a dish is priced in: its own tier, else its category's, else the default (first) tier. */
+export function tierFor(pricing: Pricing, dish: MenuDish): DishTier {
+  const { tiers, dishTier, categoryTier } = pricing.menu;
+  const key = dishTier[String(dish.id)] ?? categoryTier[dish.category.trim().toLowerCase()];
+  return tiers.find((t) => t.key === key) ?? tiers[0];
+}
+
+/**
+ * What a menu costs under menu pricing: the visit fee (plus a little for each entrée past the minimum)
+ * plus every dish at its tier price for every portion. Groceries are inside those prices.
+ * Null when the menu isn't a valid one (3 to 5 entrées, at most 1 dessert) or the household size is out of range.
+ */
+export function priceMenu(dishes: readonly MenuDish[], people: number, pricing: Pricing): MenuQuote | null {
+  if (!Number.isInteger(people) || people < 1 || people > MAX_PEOPLE) return null;
+  const desserts = dishes.filter((d) => isDessertCategory(d.category)).length;
+  const entrees = dishes.length - desserts;
+  if (menuProblem(entrees, desserts)) return null;
+  const portionsEach = people * PORTIONS_PER_DISH_PER_PERSON;
+  const lines = dishes.map((d) => {
+    const tier = tierFor(pricing, d);
+    return { id: d.id, tier: tier.key, portions: portionsEach, perPortionCents: tier.perPortionCents, totalCents: portionsEach * tier.perPortionCents };
+  });
+  const extraEntreeCents = Math.max(0, entrees - MIN_ENTREES) * pricing.menu.extraEntreeCents;
+  const totalCents = pricing.menu.visitFeeCents + extraEntreeCents + lines.reduce((sum, l) => sum + l.totalCents, 0);
+  return { people, entrees, portions: portionsEach * dishes.length, visitFeeCents: pricing.menu.visitFeeCents, extraEntreeCents, lines, totalCents };
+}
+
+/** A "from" price for the start page: the minimum menu (3 entrées) all in the default tier. */
+export function menuStartingPrice(pricing: Pricing, people: number): { totalCents: number; portions: number } | null {
+  if (!Number.isInteger(people) || people < 1 || people > MAX_PEOPLE) return null;
+  const portions = MIN_ENTREES * people * PORTIONS_PER_DISH_PER_PERSON;
+  return { portions, totalCents: pricing.menu.visitFeeCents + portions * pricing.menu.tiers[0].perPortionCents };
 }
 
 export type StartPick = { people: number; dishes: number; portions: number; pkg: MealPrepPackage };
@@ -258,7 +306,8 @@ export function parseRequestInput(body: Record<string, unknown>, pricing: Pricin
   const problem = menuProblem(entrees, desserts);
   if (problem) return { ok: false, error: problem, field: "menu" };
   const people = Math.round(Number(body.people) || DEFAULT_PEOPLE);
-  if (!planFor(entrees, people, pricing)) return { ok: false, error: "That many people is more than one visit can cook for. Try fewer dishes or people.", field: "people" };
+  const peopleFit = pricing.menu.enabled ? people >= 1 && people <= MAX_PEOPLE : Boolean(planFor(entrees, people, pricing));
+  if (!peopleFit) return { ok: false, error: "That many people is more than one visit can cook for. Try fewer dishes or people.", field: "people" };
   const city = text(body.city, 40);
   if (city && !inServiceArea(city)) {
     return { ok: false, error: "We don't cook in that area yet. Email us and we'll tell you when that changes.", field: "city" };

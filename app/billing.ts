@@ -26,7 +26,7 @@ import {
   type BillingProfile,
   type PaymentRow,
 } from "../db/payments";
-import { findPackage, dollars } from "./pricing-core";
+import { findPackage, dollars, menuPeopleFromName } from "./pricing-core";
 import { GROCERY_REVIEW_CENTS, LIVE_SQUARE_PAYMENT, nextVisitChargeKey } from "./billing-core";
 import {
   chargeCard,
@@ -88,18 +88,22 @@ export async function chargeCompletedVisit(eventId: number): Promise<ChargeOutco
 
   const pricing = await getPricing();
   const packageCents = event.priceCents || findPackage(pricing, event.packageName)?.priceCents || 0;
-  // The chef brings spices, oil, salt and pepper; that flat kit charge rides with the visit.
-  const kitCents = packageCents ? Math.max(0, pricing.pantryKitCents || 0) : 0;
+  // A menu-priced visit already has the groceries and the pantry kit inside its price; the chef's receipt
+  // is kept for the owner's food-cost numbers but is not added to the customer's charge.
+  const menuVisit = menuPeopleFromName(event.packageName) !== null;
+  // The chef brings spices, oil, salt and pepper; that flat kit charge rides with a package visit.
+  const kitCents = packageCents && !menuVisit ? Math.max(0, pricing.pantryKitCents || 0) : 0;
   const serviceCents = packageCents + kitCents;
   if (!serviceCents) return { outcome: "not-autopay", message: "No price set for this visit. Casey will bill it." };
 
-  const held = event.groceryCents > GROCERY_REVIEW_CENTS;
+  const groceryCents = menuVisit ? 0 : event.groceryCents;
+  const held = groceryCents > GROCERY_REVIEW_CENTS;
   const payment = await upsertVisitCharge({
     scheduleEventId: event.id,
     customerEmail: event.customerEmail,
-    description: `${event.packageName || "Meal prep"} visit, ${prettyVisitDate(event.serviceDate)}${kitCents ? ` (includes ${dollars(kitCents)} pantry kit)` : ""}`,
+    description: `${event.packageName || "Meal prep"} visit, ${prettyVisitDate(event.serviceDate)}${menuVisit ? " (groceries included)" : kitCents ? ` (includes ${dollars(kitCents)} pantry kit)` : ""}`,
     serviceCents,
-    groceryCents: event.groceryCents,
+    groceryCents,
     environment: squareConfig()?.environment ?? "",
     status: held ? "review" : "pending",
   });

@@ -58,7 +58,7 @@ function loadScript(src: string) {
 }
 
 /** Saved card for weekly meal prep, open invoices, and payment history. */
-export default function BillingPanel() {
+export default function BillingPanel({ groceriesIncluded = false }: { groceriesIncluded?: boolean }) {
   const router = useRouter();
   const [billing, setBilling] = useState<Billing | null>(null);
   const [adding, setAdding] = useState(false);
@@ -150,7 +150,7 @@ export default function BillingPanel() {
         <span>PAYMENTS</span>
         <h2>Card &amp; receipts</h2>
         <p>
-          For weekly meal prep, your card is charged after each visit: the package price plus the grocery receipt. You&apos;ll get an
+          For weekly meal prep, your card is charged after each visit: {groceriesIncluded ? "the price you saw when you scheduled it, with groceries included." : "the package price plus the grocery receipt."} You&apos;ll get an
           email receipt every time.
         </p>
       </div>
@@ -213,7 +213,7 @@ export default function BillingPanel() {
             <label className="billing-consent">
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
               <span>
-                Charge this card after each completed meal prep visit (package price plus groceries). I&apos;ll get a receipt each time and
+                Charge this card after each completed meal prep visit ({groceriesIncluded ? "the price shown when I schedule it, groceries included" : "package price plus groceries"}). I&apos;ll get a receipt each time and
                 can remove the card anytime.
               </span>
             </label>

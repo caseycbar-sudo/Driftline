@@ -19,6 +19,7 @@ export default async function StartPage() {
   return (
     <StartFlow
       packages={pricing.mealPrep}
+      menu={pricing.menu}
       pantryKit={pricing.pantryKitCents}
       googleEnabled={Boolean(googleConfig())}
     />

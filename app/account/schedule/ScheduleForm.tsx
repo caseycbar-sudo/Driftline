@@ -18,6 +18,8 @@ export default function ScheduleForm(props: {
   people: number;
   planName: string;
   priceCents: number;
+  /** Menu pricing: the price already includes the groceries. */
+  groceriesIncluded?: boolean;
   editId: number;
   initial: { windows: Win[]; address: string; kitchenNotes: string; accessNotes: string } | null;
   profile: { address: string; city: string; accessNotes: string; kitchenNotes: string; gaps: string[] };
@@ -129,7 +131,7 @@ export default function ScheduleForm(props: {
 
         {props.needsCard ? (
           <p className="plan-warning">
-            Save a card under <Link href="/account#billing">Card &amp; receipts</Link> before sending a request. It is only charged after your visit is done, for the package price plus groceries.
+            Save a card under <Link href="/account#billing">Card &amp; receipts</Link> before sending a request. It is only charged after your visit is done, {props.groceriesIncluded ? "for the price shown, groceries included." : "for the package price plus groceries."}
           </p>
         ) : null}
 
