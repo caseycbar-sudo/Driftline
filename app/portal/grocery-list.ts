@@ -156,3 +156,8 @@ export function buildGroceryList(dishes: GroceryDish[], onHand: string[] = []): 
     })
     .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
 }
+
+/** Booked portions always follow the current visit; editable dishes retain their own overrides. */
+export function visitDishPortions(dish: { title: string; servings: number }, overrides: Record<string, number>, booked: boolean): number {
+  return (booked ? dish.servings : overrides[dish.title] || dish.servings) || 12;
+}

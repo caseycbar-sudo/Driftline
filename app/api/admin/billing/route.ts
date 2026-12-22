@@ -84,15 +84,25 @@ export async function POST(request: Request) {
     return result.ok ? NextResponse.json(result) : NextResponse.json({ error: result.error }, { status: 409 });
   }
   if (action === "cancel") {
+    if (payment.kind === "pay_link" && payment.status === "pending") {
+      return NextResponse.json({ error: "A link is still being created. Reconcile it before canceling." }, { status: 409 });
+    }
     if (payment.kind === "pay_link" && payment.status === "link_sent") {
-      // Make sure it hasn't just been paid before switching the link off.
+      // Keep the link blocking other charges until Square confirms deletion.
       const fresh = await refreshPayLink(id);
       if (fresh?.status === "paid") return NextResponse.json({ error: "This invoice was just paid, so it can't be cancelled." }, { status: 409 });
+      const deleted = payment.squareLinkId ? await deletePaymentLink(payment.squareLinkId).catch(() => null) : null;
+      if (!deleted?.ok) return NextResponse.json({ error: "Square did not confirm the link was disabled. Reconcile it before issuing another charge." }, { status: 409 });
+      const settled = await refreshPayLink(id, true);
+      if (!settled) {
+        await claimPayment(id, ["link_sent"], "unknown", { error: "Link deletion confirmed but payment settlement is unknown. Reconcile in Square." }, payment.updatedAt);
+        return NextResponse.json({ error: "Square did not confirm settlement. Reconcile before replacing this invoice." }, { status: 409 });
+      }
+      if (settled?.status === "paid") return NextResponse.json({ error: "This invoice was paid while being cancelled." }, { status: 409 });
     }
     // Only moves from a state where no money has moved, so it can never overwrite a payment.
-    const canceled = await claimPayment(id, ["pending", "review", "failed", "link_sent"], "canceled");
+    const canceled = await claimPayment(id, ["pending", "review", "failed", "link_sent"], "canceled", {}, payment.updatedAt);
     if (!canceled) return NextResponse.json({ error: "Paid, in-progress or unconfirmed charges can't be cancelled here. Check Square." }, { status: 409 });
-    if (payment.kind === "pay_link" && payment.squareLinkId) await deletePaymentLink(payment.squareLinkId).catch(() => null);
     return NextResponse.json({ payment: await getPayment(id) });
   }
   return NextResponse.json({ error: "Unknown action" }, { status: 400 });

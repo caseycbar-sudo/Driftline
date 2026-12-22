@@ -8,6 +8,7 @@ import { oregonLongDate, oregonToday } from "../oregon-time";
 
 type Job = {
   id: number;
+  updatedAt: string;
   serviceDate: string;
   startTime: string;
   endTime: string;
@@ -273,6 +274,7 @@ export default function ChefWork({ view }: { view: View }) {
                 {job.status === "in-progress" ? (
                   <VisitCompletion
                     eventId={job.id}
+                    visitVersion={job.updatedAt}
                     household={job.household}
                     dishes={job.dishes}
                     onSaved={load}

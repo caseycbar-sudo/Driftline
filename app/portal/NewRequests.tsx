@@ -16,6 +16,7 @@ type Card = {
   accessNotes: string;
   kitchenNotes: string;
   createdAt: string;
+  updatedAt: string;
   customer: { name: string; email: string; phone: string; city: string; householdSize: number; dietaryNeeds: string; foodsToAvoid: string; noAllergies: boolean };
   currentVisit: { id: number; serviceDate: string; startTime: string; endTime: string; chef: string; chefEmail: string } | null;
   blocks: (Window & { starts: string[] })[];
@@ -65,7 +66,7 @@ export default function NewRequests() {
       </header>
       {error ? <p className="dispatch-error">{error}</p> : null}
       {cards.map((card) => (
-        <RequestCard key={card.id} card={card} open={open === card.id} toggle={() => setOpen(open === card.id ? 0 : card.id)} done={load} />
+        <RequestCard key={card.id + ":" + card.updatedAt} card={card} open={open === card.id} toggle={() => setOpen(open === card.id ? 0 : card.id)} done={load} />
       ))}
       {waiting.length ? (
         <div className="request-waiting">
@@ -104,7 +105,7 @@ function RequestCard({ card, open, toggle, done }: { card: Card; open: boolean; 
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/admin/requests", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: card.id, ...body }) });
+      const response = await fetch("/api/admin/requests", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: card.id, expectedUpdatedAt: card.updatedAt, ...body }) });
       const data = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(data.error || "That didn't save.");
       done();

@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import type { SessionRequest } from "./requests";
 import type { ServiceType, VisitInput, VisitStatus } from "../app/schedule-core";
 
 export type ScheduleEvent = VisitInput & {
@@ -101,15 +102,34 @@ export async function createEvent(createdBy: string, visit: VisitInput, seriesId
   return (await getEvent(Number(result.meta.last_row_id)))!;
 }
 
+/** D1 batches commit together. The second statement runs only if the guarded visit write succeeded. */
+export async function approveRequestVisit(request: SessionRequest, createdBy: string, fields: VisitInput, existing: ScheduleEvent | null, sameChef: boolean, note: string) {
+  const db = database();
+  const now = new Date(Math.max(Date.now(), Date.parse(request.updatedAt) + 1, existing ? Date.parse(existing.updatedAt) + 1 : 0)).toISOString();
+  const keys = Object.keys(COLUMNS) as (keyof VisitInput)[];
+  const guard = "EXISTS (SELECT 1 FROM session_requests WHERE id = ? AND updated_at = ? AND status IN ('requested','change_requested'))";
+  const visitWrite = existing
+    ? db.prepare(`UPDATE schedule_events SET ${keys.map(k => COLUMNS[k] + " = ?").join(",")}, chef_response = ?, updated_at = ? WHERE id = ? AND updated_at = ? AND status NOT IN ('completed','cancelled') AND ${guard}`)
+        .bind(...keys.map(k => toColumnValue(k, fields[k])), sameChef ? existing.chefResponse : "pending", now, existing.id, existing.updatedAt, request.id, request.updatedAt)
+    : db.prepare(`INSERT INTO schedule_events (${keys.map(k => COLUMNS[k]).join(",")}, request_id, chef_response, created_by, created_at, updated_at) SELECT ${keys.map(() => "?").join(",")}, ?, 'pending', ?, ?, ? WHERE ${guard}`)
+        .bind(...keys.map(k => toColumnValue(k, fields[k])), request.id, createdBy, now, now, request.id, request.updatedAt);
+  const results = await db.batch([visitWrite,
+    db.prepare(`UPDATE session_requests SET status = ?, schedule_event_id = ${existing ? "?" : "last_insert_rowid()"}, admin_note = ?, suggested_times = '[]', updated_at = ? WHERE id = ? AND updated_at = ? AND changes() = 1`)
+      .bind(sameChef ? "scheduled" : "awaiting_chef", ...(existing ? [existing.id] : []), note, now, request.id, request.updatedAt),
+  ]);
+  return results[0].meta.changes && results[1].meta.changes ? getEvent(existing?.id ?? Number(results[0].meta.last_row_id)) : null;
+}
+
 /** Update only the fields given, so a screen that's out of date can't undo someone else's change. */
-export async function patchEvent(id: number, patch: Partial<VisitInput>) {
+export async function patchEvent(id: number, patch: Partial<VisitInput>, expectedUpdatedAt?: string) {
   const keys = (Object.keys(patch) as (keyof VisitInput)[]).filter((k) => k in COLUMNS);
   if (keys.length) {
     const sets = keys.map((k) => `${COLUMNS[k]} = ?`).join(", ");
-    await database()
-      .prepare(`UPDATE schedule_events SET ${sets}, updated_at = ? WHERE id = ?`)
-      .bind(...keys.map((k) => toColumnValue(k, patch[k])), new Date().toISOString(), id)
+    const result = await database()
+      .prepare(`UPDATE schedule_events SET ${sets}, updated_at = ? WHERE id = ? AND status != 'completed'${expectedUpdatedAt === undefined ? "" : " AND updated_at = ?"}`)
+      .bind(...keys.map((k) => toColumnValue(k, patch[k])), new Date(Math.max(Date.now(), expectedUpdatedAt ? Date.parse(expectedUpdatedAt) + 1 : 0)).toISOString(), id, ...(expectedUpdatedAt === undefined ? [] : [expectedUpdatedAt]))
       .run();
+    if (!result.meta.changes) return null;
   }
   return getEvent(id);
 }
@@ -125,8 +145,8 @@ export async function deleteEvent(id: number): Promise<"deleted" | "has-history"
     .bind(id, id, id)
     .first<{ n: number }>();
   if (event.status === "completed" || Number(history?.n ?? 0) > 0) return "has-history";
-  await database().prepare("DELETE FROM schedule_events WHERE id = ?").bind(id).run();
-  return "deleted";
+  const result = await database().prepare("DELETE FROM schedule_events WHERE id = ? AND status != 'completed' AND updated_at = ? AND NOT EXISTS (SELECT 1 FROM payments WHERE schedule_event_id = ?) AND NOT EXISTS (SELECT 1 FROM visit_completions WHERE schedule_event_id = ?) AND NOT EXISTS (SELECT 1 FROM chef_time_entries WHERE schedule_event_id = ?)").bind(id, event.updatedAt, id, id, id).run();
+  return result.meta.changes ? "deleted" : "has-history";
 }
 
 export async function getEvent(id: number) {
@@ -162,13 +182,13 @@ export async function setChefEventStatus(id: number, chefEmail: string, status: 
  * conditional update, so two taps (or two phones) can't both complete it or
  * overwrite each other's grocery amount. Returns false if someone got there first.
  */
-export async function completeVisit(id: number, chefEmail: string, from: VisitStatus[], groceries: { cents: number; receiptKey: string } | null) {
+export async function completeVisit(id: number, chefEmail: string, from: VisitStatus[], groceries: { cents: number; receiptKey: string } | null, expectedUpdatedAt: string) {
   const now = new Date().toISOString();
   const sets = groceries ? "status = 'completed', grocery_cents = ?, receipt_key = ?, updated_at = ?" : "status = 'completed', updated_at = ?";
   const values = groceries ? [groceries.cents, groceries.receiptKey, now] : [now];
   const result = await database()
-    .prepare(`UPDATE schedule_events SET ${sets} WHERE id = ? AND lower(chef_email) = ? AND status IN (${from.map(() => "?").join(",")})`)
-    .bind(...values, id, chefEmail.toLowerCase(), ...from)
+    .prepare(`UPDATE schedule_events SET ${sets} WHERE id = ? AND lower(chef_email) = ? AND status IN (${from.map(() => "?").join(",")}) AND updated_at = ? AND chef_response = 'accepted'`)
+    .bind(...values, id, chefEmail.toLowerCase(), ...from, expectedUpdatedAt)
     .run();
   if ((result.meta.changes ?? 0) === 0) return false;
   await database()
@@ -196,12 +216,25 @@ export async function linkRequest(id: number, requestId: number, chefResponse: C
   return getEvent(id);
 }
 
-export async function setChefResponse(id: number, chefResponse: ChefResponse) {
-  await database()
-    .prepare("UPDATE schedule_events SET chef_response = ?, updated_at = ? WHERE id = ?")
-    .bind(chefResponse, new Date().toISOString(), id)
+export async function setChefResponse(id: number, chefResponse: ChefResponse, expectedUpdatedAt?: string) {
+  const result = await database()
+    .prepare(`UPDATE schedule_events SET chef_response = ?, updated_at = ? WHERE id = ? AND status NOT IN ('completed','cancelled')${expectedUpdatedAt === undefined ? "" : " AND updated_at = ?"}`)
+    .bind(chefResponse, new Date(Math.max(Date.now(), expectedUpdatedAt ? Date.parse(expectedUpdatedAt) + 1 : 0)).toISOString(), id, ...(expectedUpdatedAt === undefined ? [] : [expectedUpdatedAt]))
     .run();
-  return getEvent(id);
+  return result.meta.changes ? getEvent(id) : null;
+}
+
+/** Accepting a request updates both records together, while the booking is still current. */
+export async function acceptRequestVisit(visit: ScheduleEvent, request: SessionRequest) {
+  const db = database();
+  const now = new Date(Math.max(Date.now(), Date.parse(visit.updatedAt) + 1, Date.parse(request.updatedAt) + 1)).toISOString();
+  const results = await db.batch([
+    db.prepare("UPDATE schedule_events SET chef_response = 'accepted', updated_at = ? WHERE id = ? AND updated_at = ? AND chef_response = 'pending' AND status NOT IN ('completed','cancelled') AND EXISTS (SELECT 1 FROM session_requests WHERE id = ? AND schedule_event_id = ? AND updated_at = ? AND status = 'awaiting_chef')")
+      .bind(now, visit.id, visit.updatedAt, request.id, visit.id, request.updatedAt),
+    db.prepare("UPDATE session_requests SET status = 'scheduled', updated_at = ? WHERE id = ? AND updated_at = ? AND changes() = 1")
+      .bind(now, request.id, request.updatedAt),
+  ]);
+  return Boolean(results[0].meta.changes && results[1].meta.changes);
 }
 
 /** Visits that came from a customer request and still need a chef to accept or a new chef. */

@@ -3,6 +3,8 @@
  * Pure functions with no Worker or database imports, so they can be unit tested.
  */
 
+import { bookedMealPrepFromName } from "./pricing-core.ts";
+
 export const INQUIRY_TYPES = ["private_chef", "catering", "meal_prep", "general"] as const;
 export type InquiryType = (typeof INQUIRY_TYPES)[number];
 
@@ -96,7 +98,7 @@ export function validateInquiry(body: Record<string, unknown>, now = new Date())
 
   if (inquiryType === "meal_prep") {
     if (!ZIP.test(inquiry.zip)) return { ok: false, error: "Please enter a 5-digit ZIP code.", field: "zip" };
-    if (!MEAL_PREP_PACKAGES.includes(inquiry.packageName)) inquiry.packageName = "Weekly";
+    if (!bookedMealPrepFromName(inquiry.packageName) && !MEAL_PREP_PACKAGES.includes(inquiry.packageName)) inquiry.packageName = "Weekly";
     if (!SERVICE_FOR_OPTIONS.includes(inquiry.serviceFor)) inquiry.serviceFor = "My household";
     inquiry.location = inquiry.location || inquiry.zip;
     inquiry.preferredDate = "";

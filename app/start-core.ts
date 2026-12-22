@@ -4,10 +4,10 @@
  */
 
 /** Household sizes offered as big buttons. Anything larger goes to a phone call. */
-export const HOUSEHOLD_SIZES = [1, 2, 3, 4, 5] as const;
+export const HOUSEHOLD_SIZES = [2, 3, 4, 5, 6, 7, 8] as const;
 
 /** Where the new account lands after the code is entered: the dish picker, already set to their household. */
 export function afterSignupPath(people: number): string {
-  const n = Number.isInteger(people) && people >= 1 && people <= 8 ? people : 2;
+  const n = Number.isInteger(people) && people >= 2 && people <= 8 ? people : 2;
   return `/account/plan?people=${n}`;
 }

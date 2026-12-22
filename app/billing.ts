@@ -11,7 +11,8 @@
  *   taps "Check payment".
  */
 import { getEvent } from "../db/schedule";
-import { getPricing } from "../db/pricing";
+import { getCookbook } from "../db/cookbook";
+import { validateMealPrepVisit } from "./meal-prep-visit";
 import {
   claimPayment,
   createPayLinkRow,
@@ -26,8 +27,8 @@ import {
   type BillingProfile,
   type PaymentRow,
 } from "../db/payments";
-import { findPackage, dollars, menuPeopleFromName } from "./pricing-core";
-import { GROCERY_REVIEW_CENTS, LIVE_SQUARE_PAYMENT, nextVisitChargeKey } from "./billing-core";
+import { dollars } from "./pricing-core";
+import { bookedMealPrepCharge, GROCERY_REVIEW_CENTS, LIVE_SQUARE_PAYMENT, nextVisitChargeKey, matchesVisitCharge } from "./billing-core";
 import {
   chargeCard,
   createPaymentLink,
@@ -86,22 +87,16 @@ export async function chargeCompletedVisit(eventId: number): Promise<ChargeOutco
   if (event.serviceType !== "meal_prep") return { outcome: "not-autopay", message: "Casey bills dinners and events with a pay link." };
   if (!event.customerEmail) return { outcome: "not-autopay", message: "No customer account on this visit. Casey will bill it." };
 
-  const pricing = await getPricing();
-  const packageCents = event.priceCents || findPackage(pricing, event.packageName)?.priceCents || 0;
-  // A menu-priced visit already has the groceries and the pantry kit inside its price; the chef's receipt
-  // is kept for the owner's food-cost numbers but is not added to the customer's charge.
-  const menuVisit = menuPeopleFromName(event.packageName) !== null;
-  // The chef brings spices, oil, salt and pepper; that flat kit charge rides with a package visit.
-  const kitCents = packageCents && !menuVisit ? Math.max(0, pricing.pantryKitCents || 0) : 0;
-  const serviceCents = packageCents + kitCents;
-  if (!serviceCents) return { outcome: "not-autopay", message: "No price set for this visit. Casey will bill it." };
-
-  const groceryCents = menuVisit ? 0 : event.groceryCents;
+  const error = validateMealPrepVisit(event, await getCookbook());
+  if (error) return { outcome: "error", message: error };
+  const charge = bookedMealPrepCharge(event.packageName, event.priceCents, event.groceryCents);
+  if (!charge) return { outcome: "error", message: "Review the booked service price and grocery receipt before billing." };
+  const { serviceCents, groceryCents } = charge;
   const held = groceryCents > GROCERY_REVIEW_CENTS;
   const payment = await upsertVisitCharge({
     scheduleEventId: event.id,
     customerEmail: event.customerEmail,
-    description: `${event.packageName || "Meal prep"} visit, ${prettyVisitDate(event.serviceDate)}${menuVisit ? " (groceries included)" : kitCents ? ` (includes ${dollars(kitCents)} pantry kit)` : ""}`,
+    description: `${event.packageName} visit, ${prettyVisitDate(event.serviceDate)}`,
     serviceCents,
     groceryCents,
     environment: squareConfig()?.environment ?? "",
@@ -143,12 +138,22 @@ export async function runVisitCharge(payment: PaymentRow): Promise<ChargeOutcome
   // Never charge a visit that isn't finished, or one that was billed another way.
   const event = await getEvent(payment.scheduleEventId);
   if (!event || event.status !== "completed") return { outcome: "error", message: "The visit isn't marked completed." };
+  if (event.serviceType !== "meal_prep" || event.customerEmail.toLowerCase() !== payment.customerEmail.toLowerCase()) {
+    return { outcome: "error", message: "The visit's billing details changed. Review the payment before retrying." };
+  }
+  const expected = bookedMealPrepCharge(event.packageName, event.priceCents, event.groceryCents);
+  if (validateMealPrepVisit(event, await getCookbook()) || !expected || !matchesVisitCharge(payment, expected)) {
+    return { outcome: "error", message: "The visit's current service or grocery amount differs from this payment. Reconcile it before retrying." };
+  }
   const others = await listPaymentsForEvent(payment.scheduleEventId);
   if (others.some((p) => p.kind === "pay_link" && (p.status === "paid" || p.status === "link_sent"))) {
     await claimPayment(payment.id, ["pending", "failed"], "canceled", { error: "Billed with a pay link instead." });
     return { outcome: "already", message: "This visit was billed with a pay link instead." };
   }
 
+  if (others.some(p => p.kind === "pay_link" && (["pending", "unknown"].includes(p.status) || (p.status === "failed" && p.error.includes("Square didn't answer"))))) {
+    return { outcome: "held", message: "A pay link is being created or requires reconciliation." };
+  }
   const config = squareConfig();
   if (!config) return { outcome: "awaiting-card", message: "Card payments aren't switched on yet." };
   if (payment.environment && payment.environment !== config.environment) {
@@ -196,8 +201,10 @@ export async function runVisitCharge(payment: PaymentRow): Promise<ChargeOutcome
     key = payment.status === "failed" ? nextVisitChargeKey(payment.scheduleEventId, payment.idempotencyKey) : payment.idempotencyKey;
   }
 
-  const from = resendSameKey ? [payment.status] : ["pending", "failed"];
-  if (!(await claimPayment(payment.id, from, "processing", { idempotencyKey: key, cardId, environment: config.environment }))) {
+  const from = [payment.status];
+  if (!resendSameKey && !["pending", "failed"].includes(payment.status)) return { outcome: "already", message: "This charge is already being processed." };
+  const attempt = await claimPayment(payment.id, from, "processing", { idempotencyKey: key, cardId, environment: config.environment }, payment.updatedAt);
+  if (!attempt) {
     return { outcome: "already", message: "This charge is already being processed." };
   }
 
@@ -212,31 +219,32 @@ export async function runVisitCharge(payment: PaymentRow): Promise<ChargeOutcome
   });
 
   if (result.ok && result.data.payment.status === "COMPLETED") {
-    const paid = await updatePayment(payment.id, {
-      status: "paid",
+    const paid = await claimPayment(payment.id, ["processing"], "paid", {
       error: "",
       squarePaymentId: result.data.payment.id,
       receiptUrl: result.data.payment.receipt_url ?? "",
       paidAt: new Date().toISOString(),
-    });
+    }, attempt.updatedAt);
+    if (!paid) return { outcome: "already", message: "A newer attempt owns this charge." };
     if (paid) await emailReceipt(paid);
     return { outcome: "paid", amountCents: payment.amountCents, message: `Charged ${dollars(payment.amountCents)}.` };
   }
 
   if (!result.ok && result.definite) {
     // Square refused: nothing was charged, so a later retry with a new key is safe.
-    const failed = await updatePayment(payment.id, { status: "failed", error: result.message });
+    const failed = await claimPayment(payment.id, ["processing"], "failed", { error: result.message }, attempt.updatedAt);
+    if (!failed) return { outcome: "already", message: "A newer attempt owns this charge." };
     if (failed) await emailChargeFailed(failed, result.category === "PAYMENT_METHOD_ERROR");
     return { outcome: "failed", message: result.message };
   }
 
   // Outcome unknown: keep the same key and card for any retry.
   const message = result.ok ? `Square says the payment is ${result.data.payment.status.toLowerCase()}. Retry to check again.` : result.message;
-  const unknown = await updatePayment(payment.id, {
-    status: "unknown",
+  const unknown = await claimPayment(payment.id, ["processing"], "unknown", {
     error: message,
     squarePaymentId: result.ok ? result.data.payment.id : payment.squarePaymentId,
-  });
+  }, attempt.updatedAt);
+  if (!unknown) return { outcome: "already", message: "A newer attempt owns this charge." };
   if (unknown) await emailOwnerUnknown(unknown);
   return { outcome: "error", message };
 }
@@ -247,7 +255,7 @@ export async function runVisitCharge(payment: PaymentRow): Promise<ChargeOutcome
  */
 async function settleFromSquare(payment: PaymentRow, found: SquarePayment, from: string[]): Promise<ChargeOutcome | null> {
   if (found.status === "COMPLETED") {
-    if (!(await claimPayment(payment.id, from, "paid", { squarePaymentId: found.id, receiptUrl: found.receipt_url ?? "", paidAt: new Date().toISOString(), error: "" }))) {
+    if (!(await claimPayment(payment.id, from, "paid", { squarePaymentId: found.id, receiptUrl: found.receipt_url ?? "", paidAt: new Date().toISOString(), error: "" }, payment.updatedAt))) {
       return { outcome: "already", message: "This charge changed while checking Square. Refresh Billing." };
     }
     const paid = await getPayment(payment.id);
@@ -256,11 +264,11 @@ async function settleFromSquare(payment: PaymentRow, found: SquarePayment, from:
   }
   if (from.includes("failed") && LIVE_SQUARE_PAYMENT.has(found.status)) {
     // An earlier attempt is still going through at Square: wait for it rather than charge again.
-    await claimPayment(payment.id, from, "unknown", { squarePaymentId: found.id, error: `Square shows an earlier charge that is ${found.status.toLowerCase()}. Retry later to check it.` });
+    await claimPayment(payment.id, from, "unknown", { squarePaymentId: found.id, error: `Square shows an earlier charge that is ${found.status.toLowerCase()}. Retry later to check it.` }, payment.updatedAt);
     return { outcome: "error", message: "Square shows an earlier charge for this visit that hasn't finished. Retry later to check it." };
   }
   if (found.status === "FAILED" || found.status === "CANCELED") {
-    await claimPayment(payment.id, from, "failed", { error: "Square shows this charge didn't go through. Retry to charge again." });
+    await claimPayment(payment.id, from, "failed", { error: "Square shows this charge didn't go through. Retry to charge again." }, payment.updatedAt);
     return { outcome: "failed", message: "Square shows this charge didn't go through. Retry to charge again." };
   }
   return null;
@@ -279,18 +287,40 @@ export async function sendPayLink(input: { customerEmail: string; customerName: 
   const config = squareConfig();
   if (!config) return { ok: false as const, error: "Card payments aren't switched on yet." };
   let cardCharge: PaymentRow | null = null;
+  let split = { serviceCents: input.amountCents, groceryCents: 0 };
   if (input.scheduleEventId) {
+    const event = await getEvent(input.scheduleEventId);
+    if (!event) return { ok: false as const, error: "Visit not found." };
+    if (event.serviceType === "meal_prep") {
+      const charge = bookedMealPrepCharge(event.packageName, event.priceCents, event.groceryCents);
+      if (validateMealPrepVisit(event, await getCookbook()) || !charge || event.status !== "completed" || event.customerEmail !== input.customerEmail || input.amountCents !== charge.amountCents) {
+        return { ok: false as const, error: "For a meal prep booking, use the completed visit's service price plus actual groceries and its customer email." };
+      }
+      split = charge;
+      // Establish the single card-charge row even when no card attempt exists yet.
+      // The link and autopay then compete for the same row before a link is sent.
+      await upsertVisitCharge({
+        scheduleEventId: event.id, customerEmail: event.customerEmail, description: input.description,
+        serviceCents: charge.serviceCents, groceryCents: charge.groceryCents,
+        environment: config.environment, status: "pending",
+      });
+    }
     // Billing a visit by link replaces any card charge that hasn't gone through.
     cardCharge = await getVisitCharge(input.scheduleEventId);
     if (cardCharge && ["paid", "processing", "unknown"].includes(cardCharge.status)) {
       return { ok: false as const, error: "This visit's card charge has already gone through or is being processed." };
     }
     const links = await listPaymentsForEvent(input.scheduleEventId);
-    if (links.some((p) => p.kind === "pay_link" && (p.status === "link_sent" || p.status === "paid"))) {
+    if (links.some((p) => p.kind === "pay_link" && (p.status === "link_sent" || p.status === "paid" || p.status === "unknown" || p.status === "pending" || (p.status === "failed" && p.error.includes("Square didn't answer"))))) {
       return { ok: false as const, error: "This visit already has an invoice out or paid. Cancel that one first if it needs to change." };
     }
   }
-  const row = await createPayLinkRow({ ...input, environment: config.environment });
+  if (cardCharge?.status === "failed") {
+    const earlier = await findPaymentsByReference(`visit-${cardCharge.scheduleEventId}`, cardCharge.createdAt);
+    if (!earlier.ok || earlier.data.some(p => LIVE_SQUARE_PAYMENT.has(p.status))) return { ok: false as const, error: "Reconcile the earlier card attempt before issuing a link." };
+  }
+  const row = await createPayLinkRow({ ...input, ...split, environment: config.environment });
+  if (!row) return { ok: false as const, error: "A payment link already exists or is being created for this visit." };
   const site = publicSiteUrl();
   const link = await createPaymentLink({
     name: input.description,
@@ -303,7 +333,7 @@ export async function sendPayLink(input: { customerEmail: string; customerName: 
   if (!link.ok) {
     // The card charge is left alone, so the visit is still billed one way or another.
     const error = link.definite ? link.message : "Square didn't answer. Check your Square dashboard for a new payment link before sending another.";
-    await updatePayment(row.id, { status: "failed", error });
+    await updatePayment(row.id, { status: link.definite ? "failed" : "unknown", error });
     return { ok: false as const, error };
   }
   await updatePayment(row.id, { squareLinkId: link.data.payment_link.id, squareOrderId: link.data.payment_link.order_id, linkUrl: link.data.payment_link.url });
@@ -312,8 +342,9 @@ export async function sendPayLink(input: { customerEmail: string; customerName: 
   if (cardCharge && cardCharge.status !== "canceled") {
     const switched = await claimPayment(cardCharge.id, ["pending", "failed", "review"], "canceled", { error: "Billed with a pay link instead." });
     if (!switched) {
-      await deletePaymentLink(link.data.payment_link.id).catch(() => null);
-      await updatePayment(row.id, { status: "canceled", error: "The card charge started first, so this link was switched off." });
+      const deleted = await deletePaymentLink(link.data.payment_link.id).catch(() => null);
+      await claimPayment(row.id, ["pending"], "unknown", { error: "Card charge started first. Reconcile the unsent link in Square." });
+      if (deleted?.ok) await refreshPayLink(row.id);
       return { ok: false as const, error: "The card charge started while the link was being made, so the link was switched off. Check Billing." };
     }
   }
@@ -327,25 +358,32 @@ export async function sendPayLink(input: { customerEmail: string; customerName: 
  * "Check payment" button). Also catches links that were cancelled here but paid
  * anyway, so money never goes unnoticed.
  */
-export async function refreshPayLink(paymentId: number): Promise<PaymentRow | null> {
+export async function refreshPayLink(paymentId: number, confirmUnpaid = false): Promise<PaymentRow | null> {
   const payment = await getPayment(paymentId);
-  if (!payment || payment.kind !== "pay_link" || !["link_sent", "canceled"].includes(payment.status) || !payment.squareOrderId) return payment;
+  if (!payment || payment.kind !== "pay_link" || !["link_sent", "canceled", "unknown"].includes(payment.status) || !payment.squareOrderId) return confirmUnpaid ? null : payment;
   const environment = squareConfig()?.environment;
-  if (payment.environment && payment.environment !== environment) return payment;
+  if (payment.environment && payment.environment !== environment) return confirmUnpaid ? null : payment;
   const order = await retrieveOrder(payment.squareOrderId);
-  if (!order.ok) return payment;
-  const tender = order.data.order.tenders?.find((t) => t.payment_id);
-  if (!tender?.payment_id) return payment;
-  const paid = await retrievePayment(tender.payment_id);
-  if (!paid.ok || paid.data.payment.status !== "COMPLETED") return payment;
+  if (!order.ok) return confirmUnpaid ? null : payment;
+  const tenders = order.data.order.tenders ?? [];
+  let completed: SquarePayment | undefined;
+  let uncertain = false;
+  for (const tender of tenders) {
+    if (!tender.payment_id) { uncertain = true; continue; }
+    const result = await retrievePayment(tender.payment_id);
+    if (!result.ok) { uncertain = true; continue; }
+    if (result.data.payment.status === "COMPLETED") { completed = result.data.payment; break; }
+    if (!["FAILED", "CANCELED"].includes(result.data.payment.status)) uncertain = true;
+  }
+  if (!completed) return confirmUnpaid && (uncertain || order.data.order.state !== "CANCELED") ? null : payment;
   const wasCanceled = payment.status === "canceled";
   if (
     !(await claimPayment(payment.id, [payment.status], "paid", {
-      squarePaymentId: tender.payment_id,
-      receiptUrl: paid.data.payment.receipt_url ?? "",
+      squarePaymentId: completed.id,
+      receiptUrl: completed.receipt_url ?? "",
       paidAt: new Date().toISOString(),
       error: wasCanceled ? "Paid after it was cancelled. Refund in Square if needed." : "",
-    }))
+    }, payment.updatedAt))
   ) {
     return getPayment(payment.id);
   }
@@ -358,10 +396,11 @@ export async function refreshPayLink(paymentId: number): Promise<PaymentRow | nu
 export async function resolveByHand(paymentId: number, outcome: "paid" | "failed") {
   const payment = await getPayment(paymentId);
   if (!payment || !["unknown", "processing"].includes(payment.status)) return { ok: false as const, error: "Only unconfirmed charges can be resolved by hand." };
-  await claimPayment(payment.id, [payment.status], outcome, {
+  const claimed = await claimPayment(payment.id, [payment.status], outcome, {
     error: outcome === "paid" ? "Marked paid by Casey after checking Square." : "Marked failed by Casey after checking Square.",
     ...(outcome === "paid" ? { paidAt: new Date().toISOString() } : {}),
-  });
+  }, payment.updatedAt);
+  if (!claimed) return { ok: false as const, error: "The payment changed while reconciling. Refresh Billing." };
   return { ok: true as const, payment: await getPayment(payment.id) };
 }
 

@@ -347,7 +347,7 @@ export default function CookbookClient({
                   {effortOf(selected) === "Big project"
                     ? "A longer cook, so a visit can include one big project. Pair it with easier dishes."
                     : "Fits easily into a visit alongside your other picks."}{" "}
-                  Every plan is 3 to 5 entrées, plus 1 dessert.
+                  Every plan is 2 to 5 meals, plus an optional dessert.
                 </>
               )}
             </p>

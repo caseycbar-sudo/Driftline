@@ -1,5 +1,6 @@
 "use client";
 
+import { dollars } from "../pricing-core";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import MessageThread from "../MessageThread";
@@ -13,11 +14,12 @@ type Req = {
   dishes: string[];
   people: number;
   packageName: string;
+  priceCents: number;
   windows: Win[];
   adminNote: string;
   suggestedTimes: Win[];
   unread?: number;
-  visit?: { id: number; serviceDate: string; startTime: string; endTime: string; chefFirstName: string; status: string } | null;
+  visit?: { id: number; serviceDate: string; startTime: string; endTime: string; chefFirstName: string; status: string; packageName: string; priceCents: number; dishes: string[] } | null;
 };
 
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
@@ -57,7 +59,7 @@ export default function SessionCards({ sent }: { sent: boolean }) {
         {next ? <Card r={next} /> : (
           <div className="empty-meals">
             <b>Nothing scheduled yet.</b>
-            <p>Pick 3 to 5 entrées plus a dessert, and tell us when you&apos;re free.</p>
+            <p>Pick 2 to 5 meals plus an optional dessert, and tell us when you&apos;re free.</p>
             <Link href="/account/plan">Plan a session →</Link>
           </div>
         )}
@@ -80,7 +82,7 @@ export default function SessionCards({ sent }: { sent: boolean }) {
 }
 
 function Card({ r }: { r: Req }) {
-  const open = isOpenForCustomerChange(r.status);
+  const open = isOpenForCustomerChange(r.status) && r.visit?.status !== "completed";
   const [chat, setChat] = useState(false),
     [seen, setSeen] = useState(false),
     [draft, setDraft] = useState("");
@@ -93,7 +95,7 @@ function Card({ r }: { r: Req }) {
         <small>{r.status === "scheduled" ? "Scheduled" : STATUS_LABELS[r.status]}</small>
       </header>
       {r.status === "requested" || r.status === "awaiting_chef" ? <p>We received your request and will update you when it&apos;s scheduled.</p> : null}
-      {r.status === "change_requested" ? <p>We received your change request. Your current time stands until we confirm.</p> : null}
+      {r.status === "change_requested" ? <p>We received your change request. Your current booking and price stand until we confirm.</p> : null}
       {r.status === "scheduled" && r.visit ? (
         <p>
           {clock(r.visit.startTime)} to {clock(r.visit.endTime)}
@@ -107,8 +109,9 @@ function Card({ r }: { r: Req }) {
         </>
       ) : null}
       <p>
-        {r.dishes.join(", ")} · {r.packageName} for {r.people} {r.people === 1 ? "person" : "people"}
+        {r.dishes.join(", ")} · {r.packageName} · {dollars(r.priceCents)} service plus actual groceries
       </p>
+      {r.visit && ["change_requested", "needs_new_time"].includes(r.status) && <p>Currently booked: {r.visit.dishes.join(", ")} · {r.visit.packageName} · {dollars(r.visit.priceCents)} service plus actual groceries.</p>}
       {!r.visit && r.windows.length ? <small>You offered: {r.windows.map(span).join("; ")}</small> : null}
       <button type="button" className="session-messages" aria-expanded={chat} onClick={() => setChat(!chat)}>
         {chat ? "Hide messages" : unread ? `Messages (${unread} new)` : "Message Driftline"}

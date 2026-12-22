@@ -6,8 +6,7 @@ import { CONTACT_EMAIL, SITE_ORIGIN, pageMetadata, smallImage } from "./site-con
 import { MarketHeroLink } from "./MarketStatus";
 import ReviewsShowcase from "./ReviewsShowcase";
 import { getPricing } from "../db/pricing";
-import { dollars, lowestMealPrepCents } from "./pricing-core";
-import { menuStartingPrice } from "./request-core";
+import { dollars, quoteMealPrepService } from "./pricing-core";
 
 export const metadata: Metadata = pageMetadata(
   "/",
@@ -79,12 +78,11 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const pricing = await getPricing();
-  const mealPrepBody = (body: string) => (pricing.menu.enabled ? body.replace("Groceries at actual cost.", "Groceries included.") : body);
   const priceLine = (detail: string) =>
     detail === "PRIVATE_CHEF_FROM"
       ? `From ${dollars(pricing.privateChef.perGuestCents)} per guest`
       : detail === "MEAL_PREP_FROM"
-        ? `From ${dollars(pricing.menu.enabled ? (menuStartingPrice(pricing, 1)?.totalCents ?? lowestMealPrepCents(pricing)) : lowestMealPrepCents(pricing))} per visit`
+        ? `From ${dollars(quoteMealPrepService(2, 2)!.totalCents)} per visit`
         : detail;
   return (
     <main className="dp">
@@ -158,7 +156,7 @@ export default async function Home() {
               <div className="dp-service-body">
                 <small>{service.kicker}</small>
                 <h3>{service.title}</h3>
-                <p>{mealPrepBody(service.body)}</p>
+                <p>{service.body}</p>
                 <div className="dp-service-foot">
                   <span>{priceLine(service.detail)}</span>
                   <a href={service.href}>

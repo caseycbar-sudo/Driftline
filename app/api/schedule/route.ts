@@ -3,7 +3,10 @@ import { requireStaffRole } from "../../staff-auth";
 import { isCrossSiteRequest } from "../../auth-core";
 import { findChefConflicts, isRealDate, parseVisit, weeklyDates, type VisitInput } from "../../schedule-core";
 import { VISIT_DEFAULTS, createEvent, deleteEvent, getEvent, listChefDay, listEvents, patchEvent } from "../../../db/schedule";
-import { markInquiryBooked } from "../../../db/private-chef";
+import { getInquiry, markInquiryBooked } from "../../../db/private-chef";
+import { bookedMealPrepFromName } from "../../pricing-core";
+import { getCookbook } from "../../../db/cookbook";
+import { validateMealPrepVisit } from "../../meal-prep-visit";
 import { notifyVisitChange } from "../../visit-emails";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +44,14 @@ export async function POST(request: Request) {
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
   const visit = { ...VISIT_DEFAULTS, ...parsed.visit } as VisitInput;
 
+  if (visit.inquiryId && (await getInquiry(visit.inquiryId))?.inquiryType === "meal_prep" && visit.serviceType !== "meal_prep") return NextResponse.json({ error: "Meal prep inquiries need a meal prep quote." }, { status: 400 });
+  const quote = visit.serviceType === "meal_prep" ? bookedMealPrepFromName(visit.packageName) : null;
+  if (visit.serviceType === "meal_prep") {
+    if (quote && body.priceCents !== quote.totalCents) return NextResponse.json({ error: "Confirm the service quote before scheduling." }, { status: 400 });
+    const error = validateMealPrepVisit(visit, await getCookbook());
+    if (error) return NextResponse.json({ error }, { status: 400 });
+  }
+
   const dates = weeklyDates(visit.serviceDate, Number(body.repeatWeeks) || 1);
   const seriesId = dates.length > 1 ? crypto.randomUUID() : "";
   const created = [];
@@ -74,7 +85,22 @@ export async function PATCH(request: Request) {
   if (before.status === "completed" && parsed.visit.status && parsed.visit.status !== "completed") {
     return NextResponse.json({ error: "This visit is already completed." }, { status: 409 });
   }
-  const after = await patchEvent(id, parsed.visit);
+  const quote = merged.serviceType === "meal_prep" ? bookedMealPrepFromName(merged.packageName) : null;
+  const financialFields = ["serviceType", "packageName", "dishes", "priceCents", "customerEmail"] as const;
+  const financialChange = financialFields.some(key => JSON.stringify(before[key]) !== JSON.stringify(merged[key]));
+  if (financialChange && before.status === "completed") return NextResponse.json({ error: "Completed visit billing details are locked." }, { status: 409 });
+  if (financialChange && before.requestId) return NextResponse.json({ error: "Use the customer's change request to revise a booked menu or price." }, { status: 409 });
+  if (bookedMealPrepFromName(before.packageName) && !quote) return NextResponse.json({ error: "A meal prep quote cannot be switched to another pricing model." }, { status: 400 });
+  if (merged.serviceType === "meal_prep" && (financialChange || quote)) {
+    if (quote && financialChange) {
+      if (body.priceCents !== quote.totalCents) return NextResponse.json({ error: "Confirm the updated service quote before saving." }, { status: 400 });
+      merged.priceCents = parsed.visit.priceCents = quote.totalCents;
+    }
+    const error = validateMealPrepVisit(merged, await getCookbook());
+    if (error) return NextResponse.json({ error }, { status: 400 });
+  }
+  const after = await patchEvent(id, parsed.visit, before.updatedAt);
+  if (!after) return NextResponse.json({ error: "The visit changed. Refresh and try again." }, { status: 409 });
   const conflicts = await conflictsFor(merged);
   if (notify !== false && after) await notifyVisitChange(after, before).catch(() => {});
   return NextResponse.json({ visit: after, conflicts });

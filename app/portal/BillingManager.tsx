@@ -108,7 +108,7 @@ export default function BillingManager() {
   async function act(p: Payment, action: Action) {
     if (action === "cancel" && !window.confirm(`Cancel "${p.description}"? The customer won't be charged.`)) return;
     if (action === "mark_paid" && !window.confirm("Only do this if Square shows this payment went through. Mark it paid?")) return;
-    if (action === "mark_failed" && !window.confirm("Only do this if Square shows NO payment for this. Mark it failed so you can retry?")) return;
+    if (action === "mark_failed" && !window.confirm(p.kind === "pay_link" ? "Confirm in Square that the link is disabled and no payment is pending or paid before marking it failed." : "Only do this if Square shows NO payment for this. Mark it failed so you can retry?")) return;
     if (action === "approve" && !window.confirm(`Charge ${money(p.amountCents)} to ${p.customerEmail}'s card now? Check the receipt photo first.`)) return;
     setBusy(p.id);
     setMessage("");
@@ -292,7 +292,7 @@ export default function BillingManager() {
                       </button>
                     </>
                   ) : null}
-                  {p.kind === "pay_link" && p.status === "link_sent" ? (
+                  {p.kind === "pay_link" && ["link_sent", "unknown"].includes(p.status) ? (
                     <>
                       <a href={p.linkUrl.startsWith("https://") ? p.linkUrl : undefined} target="_blank" rel="noreferrer">
                         Open link
@@ -453,8 +453,8 @@ export default function BillingManager() {
               setMenu={setMenu}
               setTier={setTier}
             />
-            <h3>Weekly meal prep packages (per visit, plus groceries)</h3>
-            <p className="owner-note">{prices.menu.enabled ? "Menu pricing is on, so these packages are no longer used for new requests." : "These packages are used while menu pricing is off."}</p>
+            <h3>Historical meal prep packages</h3>
+            <p className="owner-note">Historical package settings. All new meal prep visits use the $200 base service model, with actual groceries separate.</p>
             {prices.mealPrep.map((m, i) => (
               <div className="price-row" key={i}>
                 <input aria-label="Package name" value={m.name} onChange={(e) => setPkg(i, { name: e.target.value })} />
@@ -498,12 +498,12 @@ export default function BillingManager() {
             ) : null}
             <div className="price-row pc">
               <label>
-                Chef pantry kit, per meal prep visit
+                Historical pantry-kit setting
                 <span className="money-field">
                   <b>$</b>
                   <input inputMode="decimal" value={prices.pantryKit} onChange={(e) => setPrices({ ...prices, pantryKit: e.target.value })} />
                 </span>
-                <small>Covers the spices, oil, salt and pepper your chef brings, instead of buying jars for every house. Set $0 to turn it off.</small>
+                <small>Retained for historical records. New meal prep charges use the service quote plus actual groceries.</small>
               </label>
             </div>
             <h3>Private chef dinners</h3>
@@ -590,13 +590,13 @@ function MenuPriceEditor({
   };
   return (
     <div className="menu-price-editor">
-      <h3>Menu pricing: a visit fee plus the dishes, groceries included</h3>
+      <h3>Legacy menu pricing settings</h3>
       <p className="owner-note">
         Customers pick their dishes and see one total. Your visit fee pays for shopping, cooking, labeling, cleanup and travel. Each dish is priced per portion, with the groceries inside that price. The chef&apos;s grocery receipt is still saved so you can see your real food cost, but it is not added to the customer&apos;s charge.
       </p>
       <label className="price-featured">
         <input type="checkbox" checked={form.enabled} onChange={(e) => setMenu({ enabled: e.target.checked })} />
-        Turn on menu pricing for new requests (visits already booked keep their price)
+        Legacy menu pricing flag (retained for historical settings)
       </label>
       <div className="price-row pc">
         <label>

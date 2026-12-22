@@ -67,7 +67,7 @@ export const QUESTION_GROUPS: QuestionGroup[] = [
       },
       {
         q: "How many different dishes can I pick?",
-        a: "Every plan is 3 to 5 entrées, plus 1 dessert. The dessert is included, so it doesn't use an entrée choice or change the price. Your portions are split across your entrées. A visit can include one big-project dish (like lasagna or meatballs) so your chef can finish in about three hours and your kitchen isn't taken over all day.",
+        a: "Every plan is 2 to 5 meals, plus an optional dessert. The dessert is included, so it doesn't use an entrée choice or change the price. Each meal serves one portion per person. A visit can include one big-project dish (like lasagna or meatballs) so your chef can finish in about three hours and your kitchen isn't taken over all day.",
         link: { href: "/cookbook", label: "Browse the cookbook" },
       },
       {
@@ -76,7 +76,7 @@ export const QUESTION_GROUPS: QuestionGroup[] = [
       },
       {
         q: "Do I have to buy spices for every dish?",
-        a: "No. Your chef brings their own spices, oil, salt and pepper, and there's a small flat pantry-kit charge per visit instead. It costs less than buying jars you'd use once, and nothing goes to waste.",
+        a: "No. Your chef brings their own spices, oil, salt and pepper, as part of the service. Groceries purchased for your visit are billed separately at actual cost.",
       },
       {
         q: "Can I request my own family recipes?",

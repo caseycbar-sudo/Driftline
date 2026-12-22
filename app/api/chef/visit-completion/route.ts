@@ -30,6 +30,7 @@ export async function POST(request: Request) {
     event = Number.isInteger(eventId) && eventId > 0 ? await getEvent(eventId) : null;
   if (!event || event.chefEmail.toLowerCase() !== user.email.toLowerCase())
     return NextResponse.json({ error: "This visit is not assigned to you" }, { status: 403 });
+  if (form.get("visitVersion") !== event.updatedAt) return NextResponse.json({ error: "This visit changed. Refresh and review the current booking before finishing." }, { status: 409 });
   if (event.status === "completed") return NextResponse.json({ error: "This visit is already completed." }, { status: 409 });
   if (event.status === "cancelled") return NextResponse.json({ error: "This visit was cancelled." }, { status: 409 });
   // Finishing a visit charges the customer, so it has to be a visit the chef took and whose day has come.
@@ -92,6 +93,7 @@ export async function POST(request: Request) {
     user.email,
     ["scheduled", "confirmed", "shopping", "in-progress"],
     event.serviceType === "meal_prep" ? { cents: groceryCents, receiptKey } : null,
+    event.updatedAt,
   );
   if (!claimed) {
     await cleanup();

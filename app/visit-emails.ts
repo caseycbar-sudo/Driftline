@@ -4,6 +4,7 @@
  * and day-before reminders to both.
  */
 import { escapeHtml, publicSiteUrl, sendEmail } from "./notify";
+import { bookedMealPrepFromName, dollars } from "./pricing-core";
 import { SERVICE_TYPES } from "./schedule-core";
 import type { ScheduleEvent } from "../db/schedule";
 
@@ -70,6 +71,7 @@ async function emailCustomer(v: ScheduleEvent, title: string, note: string) {
   const lines: [string, string][] = [
     ["When", when(v)],
     ["Service", serviceLabel(v)],
+    ["Service quote", bookedMealPrepFromName(v.packageName) ? `${v.packageName} · ${dollars(v.priceCents)} plus actual groceries` : ""],
     ["Your chef", v.chefEmail ? firstName(v.chef) : "We'll confirm your chef soon"],
     ["Where", v.address || v.location],
   ];
@@ -82,7 +84,7 @@ async function emailCustomer(v: ScheduleEvent, title: string, note: string) {
 }
 
 const CHEF_FIELDS: (keyof ScheduleEvent)[] = ["serviceDate", "startTime", "endTime", "address", "location", "accessNotes", "dishes", "guestCount", "notes"];
-const CUSTOMER_FIELDS: (keyof ScheduleEvent)[] = ["serviceDate", "startTime", "endTime"];
+const CUSTOMER_FIELDS: (keyof ScheduleEvent)[] = ["serviceDate", "startTime", "endTime", "packageName", "priceCents", "dishes"];
 const changed = (a: ScheduleEvent, b: ScheduleEvent, fields: (keyof ScheduleEvent)[]) =>
   fields.some((f) => JSON.stringify(a[f]) !== JSON.stringify(b[f]));
 
@@ -107,7 +109,7 @@ export async function notifyVisitChange(after: ScheduleEvent, before: ScheduleEv
     await emailChef(after, "Visit updated", "Something about this visit changed. Check the chef app before you go.");
   }
   if (changed(after, before, CUSTOMER_FIELDS)) {
-    await emailCustomer(after, "Your visit has a new time", "Here are the updated details.");
+    await emailCustomer(after, "Your visit has been updated", "Here are the updated details.");
   }
 }
 

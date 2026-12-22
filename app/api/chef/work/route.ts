@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getStaffUser, requireStaffRole } from "../../../staff-auth";
 import { isCrossSiteRequest } from "../../../auth-core";
-import { getEvent, listEvents, patchEvent, setChefEventStatus, setChefResponse } from "../../../../db/schedule";
+import { acceptRequestVisit, getEvent, listEvents, patchEvent, setChefEventStatus, setChefResponse } from "../../../../db/schedule";
 import { getRequestForEvent, patchRequest } from "../../../../db/requests";
 import { notifyChefCantMakeIt, notifyChefDeclined, notifyChefRunningLate, notifyConfirmed } from "../../../request-emails";
 import { PORTIONS_PER_DISH_PER_PERSON, chefMaySeeAddress } from "../../../request-core";
@@ -11,7 +11,7 @@ import { getMealPlan } from "../../../../db/meals";
 import { listPantry } from "../../../../db/pantry";
 import { getPricing } from "../../../../db/pricing";
 import { getCookbook } from "../../../../db/cookbook";
-import { findPackage, menuPeopleFromName } from "../../../pricing-core";
+import { findPackage, menuPeopleFromName, bookedMealPrepFromName } from "../../../pricing-core";
 import { isRealDate, mapsLink, telLink } from "../../../schedule-core";
 import { oregonToday } from "../../../oregon-time";
 
@@ -52,13 +52,14 @@ export async function GET(request: Request) {
       const dishCount = Math.max(1, event.dishes.length);
       // A menu-priced visit makes the same number of portions of every dish: each person gets that many.
       const menuPeople = event.serviceType === "meal_prep" ? menuPeopleFromName(event.packageName) : null;
-      const portionsPerDish = event.guestCount
+      const serviceQuote = event.serviceType === "meal_prep" ? bookedMealPrepFromName(event.packageName) : null;
+      const portionsPerDish = serviceQuote?.people ?? (event.guestCount
         ? event.guestCount
         : menuPeople
           ? menuPeople * PORTIONS_PER_DISH_PER_PERSON
           : pkg
             ? Math.max(1, Math.round(pkg.portions / dishCount))
-            : 0;
+            : 0);
 
       const dishDetails = event.dishes.map((title) => {
         const cookbook = recipes.find((recipe) => recipe.title === title);
@@ -112,7 +113,9 @@ export async function GET(request: Request) {
         dishDetails,
         pantry: pantry.map((item) => ({ itemKey: item.itemKey, name: item.name, note: item.note })),
         portionsPerDish,
-        packagePortions: pkg?.portions ?? (menuPeopleFromName(event.packageName) ? menuPeopleFromName(event.packageName)! * PORTIONS_PER_DISH_PER_PERSON * dishCount : 0),
+        entreePortions: serviceQuote ? event.dishes.filter(title => recipes.find(r => r.title === title)?.category.toLowerCase() !== "desserts").length * serviceQuote.people : undefined,
+        dessertPortions: serviceQuote ? event.dishes.filter(title => recipes.find(r => r.title === title)?.category.toLowerCase() === "desserts").length * serviceQuote.people : undefined,
+        packagePortions: serviceQuote?.portions ?? pkg?.portions ?? (menuPeopleFromName(event.packageName) ? menuPeopleFromName(event.packageName)! * PORTIONS_PER_DISH_PER_PERSON * dishCount : 0),
         addressHeld,
         visit: {
           address,
@@ -195,9 +198,9 @@ export async function POST(request: Request) {
     const r = await getRequestForEvent(v.id);
     const c = r ? await getCustomer(r.customerEmail) : null;
     if (body.response === "accept") {
-      await setChefResponse(v.id, "accepted");
+      const accepted = r ? await acceptRequestVisit(v, r) : await setChefResponse(v.id, "accepted", v.updatedAt);
+      if (!accepted) return NextResponse.json({ error: "This visit changed. Refresh and try again." }, { status: 409 });
       if (r) {
-        await patchRequest(r.id, { status: "scheduled" });
         await notifyConfirmed(v, r, { name: c?.fullName || r.customerEmail, email: r.customerEmail, phone: c?.phone ?? "" });
       }
       return NextResponse.json({ ok: true, response: "accepted" });

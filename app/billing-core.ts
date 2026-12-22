@@ -2,6 +2,8 @@
  * Pure billing rules, kept free of Worker imports so they can be unit tested.
  */
 
+import { bookedMealPrepFromName } from "./pricing-core.ts";
+
 export type SquareEnvironment = "sandbox" | "production";
 
 /**
@@ -54,3 +56,16 @@ export function parseSquareEnvironment(raw: string | undefined): SquareEnvironme
 
 /** Square payment states that mean money moved or may still move. */
 export const LIVE_SQUARE_PAYMENT = new Set(["COMPLETED", "APPROVED", "PENDING"]);
+
+
+/** A new booking uses its booked dimensions and includes only the actual grocery receipt. */
+export function bookedMealPrepCharge(packageName: string, priceCents: number, groceryCents: number) {
+  const quote = bookedMealPrepFromName(packageName);
+  if (!quote || quote.totalCents !== priceCents || !Number.isSafeInteger(groceryCents) || groceryCents < 0 || groceryCents > MAX_GROCERY_CENTS) return null;
+  return { serviceCents: quote.totalCents, groceryCents, amountCents: quote.totalCents + groceryCents };
+}
+
+/** A retry must preserve both the original amount and its accounting split. */
+export function matchesVisitCharge(payment: { serviceCents: number; groceryCents: number; amountCents: number }, expected: { serviceCents: number; groceryCents: number }) {
+  return payment.serviceCents === expected.serviceCents && payment.groceryCents === expected.groceryCents && payment.amountCents === expected.serviceCents + expected.groceryCents;
+}

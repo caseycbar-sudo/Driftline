@@ -3,30 +3,27 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import DishBackdrop from "../DishBackdrop";
-import { MAX_ENTREES, MAX_PEOPLE, MIN_ENTREES, PORTIONS_PER_DISH_PER_PERSON, PRICE_COVERS, isDessertCategory, portionsFor, priceMenu, tierFor } from "../../request-core";
-import type { MenuPricing, Pricing } from "../../pricing-core";
+import { MAX_ENTREES, MIN_ENTREES, PRICE_COVERS, isDessertCategory } from "../../request-core";
+import { MAX_MEAL_PEOPLE, MIN_MEAL_PEOPLE, quoteBookedMealPrep } from "../../pricing-core";
 
 type Dish = { id: number; title: string; category: string; description: string; image: string; allergens: string[]; dietary: string[]; bigImage: string; ingredients: string[]; reheating: string };
-type Pkg = { name: string; portions: number; priceCents: number };
 
 const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(cents / 100);
 
 export default function PlanBuilder({
   dishes,
-  packages,
-  menu,
   initialItems,
   initialPeople,
+  intendedMeals = 0,
   editId,
   avoid,
   profileReady,
   backdrop,
 }: {
   dishes: Dish[];
-  packages: Pkg[];
-  menu: MenuPricing;
   initialItems: number[];
   initialPeople: number;
+  intendedMeals?: number;
   editId: number;
   avoid: string;
   profileReady: boolean;
@@ -50,23 +47,10 @@ export default function PlanBuilder({
   const isDessert = (id: number) => dessertIds.has(id);
   const entrees = items.filter((id) => !isDessert(id)).length;
   const dessert = dishes.find((d) => items.includes(d.id) && isDessert(d.id)) ?? null;
-  const menuOn = menu.enabled;
-  const cap = Math.max(...packages.map((p) => p.portions));
-  const maxPeople = menuOn ? MAX_PEOPLE : Math.max(1, Math.min(8, Math.floor(cap / (Math.max(MIN_ENTREES, entrees) * PORTIONS_PER_DISH_PER_PERSON))));
-  const shownPeople = Math.min(people, maxPeople);
-  const pricing = useMemo(() => ({ menu }) as Pricing, [menu]);
-  /** Menu pricing: the visit fee plus every chosen dish, groceries included. */
-  const quote = useMemo(
-    () => (menuOn ? priceMenu(dishes.filter((d) => items.includes(d.id)).map((d) => ({ id: d.id, category: d.category })), shownPeople, pricing) : null),
-    [menuOn, dishes, items, shownPeople, pricing],
-  );
-  const plan = useMemo(() => {
-    if (menuOn) return quote ? { name: "Your menu", portions: quote.portions, priceCents: quote.totalCents } : null;
-    if (entrees < MIN_ENTREES) return null;
-    const need = portionsFor(entrees, shownPeople);
-    return [...packages].sort((a, b) => a.portions - b.portions).find((p) => p.portions >= need) ?? null;
-  }, [menuOn, quote, entrees, shownPeople, packages]);
-  const dishPrice = (d: Dish) => tierFor(pricing, { id: d.id, category: d.category }).perPortionCents * shownPeople * PORTIONS_PER_DISH_PER_PERSON;
+  const maxPeople = MAX_MEAL_PEOPLE;
+  const shownPeople = Math.min(maxPeople, Math.max(MIN_MEAL_PEOPLE, Number.isInteger(people) ? people : MIN_MEAL_PEOPLE));
+  const quote = quoteBookedMealPrep(entrees, shownPeople);
+  const plan = quote ? { name: quote.packageName, portions: quote.portions, priceCents: quote.totalCents } : null;
   const onDessertStep = step === "dessert";
   const stepDishes = useMemo(() => dishes.filter((d) => dessertIds.has(d.id) === onDessertStep), [dishes, dessertIds, onDessertStep]);
   const categories = useMemo(() => [...new Set(stepDishes.map((d) => d.category).filter(Boolean))], [stepDishes]);
@@ -126,19 +110,19 @@ export default function PlanBuilder({
             {plan ? `${plan.name} · ${money(plan.priceCents)}` : `${entrees} of ${MIN_ENTREES} entrées to start`}
           </strong>
           <span>
-            {entrees} {entrees === 1 ? "entrée" : "entrées"} (3 to 5) · {dessert ? `Dessert: ${dessert.title}` : "No dessert yet"}
-            {plan ? ` · ${menuOn && quote ? quote.portions : portionsFor(entrees, shownPeople)} portions` : ""}
+            {entrees} {entrees === 1 ? "entrée" : "entrées"} (2 to 5) · {dessert ? `Dessert: ${dessert.title}` : "No dessert yet"}
+            {plan ? ` · ${plan.portions} portions` : ""}
           </span>
-          {menuOn && quote ? (
+          {quote ? (
             <span className="plan-bar-breakdown">
-              Visit fee {money(quote.visitFeeCents + quote.extraEntreeCents)} + dishes {money(quote.lines.reduce((sum, l) => sum + l.totalCents, 0))}. Groceries are included.
+              Base {money(quote.baseCents)} + extra meals {money(quote.additionalMealsCents)} + extra people {money(quote.additionalPeopleCents)}. Groceries are separate.
             </span>
           ) : null}
         </div>
         <label>
           People
           <select value={shownPeople} onChange={(e) => setPeople(Number(e.target.value))}>
-            {Array.from({ length: maxPeople }, (_, i) => i + 1).map((n) => (
+            {Array.from({ length: maxPeople - MIN_MEAL_PEOPLE + 1 }, (_, i) => i + MIN_MEAL_PEOPLE).map((n) => (
               <option key={n} value={n}>
                 {n} {n === 1 ? "person" : "people"}
               </option>
@@ -147,18 +131,15 @@ export default function PlanBuilder({
         </label>
         {scheduleButton}
       </section>
+      {intendedMeals > 0 && <p className="plan-note">Your calculator selection was {intendedMeals} meals for {initialPeople} people ({money(quoteBookedMealPrep(intendedMeals, initialPeople)!.totalCents)} service). Choose those entrées below, or change your selection to see the revised price before scheduling.</p>}
       <p className="plan-note">
         {onDessertStep
-          ? menuOn
-            ? "Step 2 of 2. Pick 1 dessert, priced like any other dish. You can also skip it."
-            : "Step 2 of 2. Pick 1 dessert. It is included with your plan and does not change the price. You can also skip it."
-          : menuOn
-            ? `Step 1 of 2. Pick 3 to 5 entrées and how many people you are cooking for. Your price is a visit fee plus each dish, with groceries included. Each entrée makes ${PORTIONS_PER_DISH_PER_PERSON} portions per person, so more people means more food. Next you can choose 1 dessert.`
-            : `Step 1 of 2. Pick 3 to 5 entrées and how many people you are cooking for. Each entrée makes ${PORTIONS_PER_DISH_PER_PERSON} portions per person, so more people means more food and a larger plan. Next you can choose 1 dessert, included with every plan. ${PRICE_COVERS}`}
+          ? "Step 2 of 2. Pick an optional dessert included with your plan."
+          : `Step 1 of 2. Pick 2 to 5 entrées (one meal each), serving one portion per person per meal. Next you can choose an optional dessert. ${PRICE_COVERS}`}
       </p>
       {atLimit ? (
         <p className="plan-note">
-          Cooking for more than {maxPeople}? Pick fewer dishes, or call or text us at (503) 741-9630 and we will set it up with you.
+          Cooking for more than {maxPeople}? Call or text us at (503) 741-9630 and we will set it up with you.
         </p>
       ) : null}
       {!profileReady ? (
@@ -169,7 +150,7 @@ export default function PlanBuilder({
 
       <section className="plan-menu">
         <div className="plan-head">
-          <h1>{onDessertStep ? "Pick 1 dessert" : "Pick 3 to 5 entrées"}</h1>
+          <h1>{onDessertStep ? "Pick 1 dessert" : "Pick 2 to 5 entrées"}</h1>
           <input type="search" placeholder="Search dishes" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search dishes" />
         </div>
         {onDessertStep ? null : (
@@ -199,11 +180,6 @@ export default function PlanBuilder({
                 <div>
                   <small>{d.category}</small>
                   <h3>{d.title}</h3>
-                  {menuOn ? (
-                    <p className="plan-dish-price">
-                      {money(dishPrice(d))} for {shownPeople} {shownPeople === 1 ? "person" : "people"}
-                    </p>
-                  ) : null}
                   {clash.length ? <p className="plan-clash">Heads up: contains {clash.join(", ")}, which is in your notes.</p> : null}
                   <div className="plan-dish-actions">
                     <button type="button" className="plan-details" onClick={() => setOpenId(d.id)}>

@@ -13,7 +13,6 @@ import SessionCards from "./SessionCards";
 import DishBackdrop from "./DishBackdrop";
 import { backdropImages } from "./backdrop-images";
 import { getCookbook } from "../../db/cookbook";
-import { getPricing } from "../../db/pricing";
 import "./plan/plan.css";
 import DisclosureGate from "../disclosures/DisclosureGate";
 import VisitGallery from "./VisitGallery";
@@ -48,7 +47,6 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const direct = (await listUpcomingForCustomer(user.email, oregonToday()).catch(() => [])).filter(v => !v.requestId);
   const firstTime = requests.length === 0 && direct.length === 0;
   const backdrop = backdropImages(await getCookbook().catch(() => []));
-  const pricing = await getPricing();
   return <main className="account-page has-dishes">
     <DishBackdrop images={backdrop} />
     <DisclosureGate scope="customer" />
@@ -59,13 +57,13 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <Overview upcoming={upcomingAll} requests={requests} address={[profile.streetAddress, profile.city].filter(Boolean).join(", ")} completedVisits={visits.length} hasAutopay={Boolean(billing?.autopayConsentAt)} card={billing?.cardId ? { brand: billing.cardBrand, last4: billing.cardLast4, expMonth: billing.cardExpMonth, expYear: billing.cardExpYear } : null} payments={payments.map(p => ({ amountCents: p.amountCents, status: p.status, createdAt: p.createdAt, paidAt: p.paidAt ?? "" }))} />
       <div id="sessions">{firstTime ? <nav className="steps-first" aria-label="Get started">
         <Link className={profileDone ? "done" : ""} href="#profile"><i>{profileDone ? "✓" : "1"}</i><span><b>Tell us about you</b><br/>Name, phone, address and allergies.</span></Link>
-        <Link href="/account/plan"><i>2</i><span><b>Pick your plan and meals</b><br/>Choose 3 to 5 entrées, plus 1 dessert. The plan and price follow your picks.</span></Link>
+        <Link href="/account/plan"><i>2</i><span><b>Pick your plan and meals</b><br/>Choose 2 to 5 meals, plus an optional dessert. The plan and price follow your picks.</span></Link>
         <Link href="/account/plan"><i>3</i><span><b>Schedule your prep</b><br/>Tell us when you&apos;re free. We confirm within a day.</span></Link>
       </nav> : <SessionCards sent={params.sent === "1"} />}</div>
       {!firstTime && direct.length ? <section className="session-cards"><span>BOOKED WITH DRIFTLINE</span>{direct.map(v => <article className="session-card" key={v.id}><header><b>{prettyVisitDate(v.serviceDate)}</b><small>{v.status === "confirmed" ? "Confirmed" : "Scheduled"}</small></header><p>{prettyTime(v.startTime)}{v.endTime ? `-${prettyTime(v.endTime)}` : ""} · {v.chefEmail ? `Your chef: ${v.chef.split(" ")[0]}` : "We'll confirm your chef soon"}</p></article>)}</section> : null}
       {pantry.length ? <section className="meal-plan pantry-panel"><div className="meal-plan-heading"><div><span>IN YOUR KITCHEN</span><h2>Left from your last visit</h2></div></div><p className="pantry-note">Your chef put these away and will skip them on your next shopping list, so you aren&apos;t buying them twice.</p><ul className="pantry-items">{pantry.map(item => <li key={item.itemKey}>{item.name}{item.note ? <small> · {item.note}</small> : null}</li>)}</ul></section> : null}
       <div id="household"><ProfileForm initialProfile={profile} /></div>
-      <BillingPanel groceriesIncluded={pricing.menu.enabled} />
+      <BillingPanel groceriesIncluded={false} />
       <div id="visits"><VisitGallery /></div>
       {hasVisit ? <ReviewForm defaultName={profile.fullName} defaultTown={profile.city} /> : null}
       <aside className="account-help" id="help"><div><span>Need a hand?</span><h2>We&apos;re real people, right here on the coast.</h2><p>Questions about packages, allergies, or whether the service is right for your household? Reach out and we&apos;ll talk it through.</p></div><a href={`mailto:${CONTACT_EMAIL}`}>Email Driftline →</a></aside>

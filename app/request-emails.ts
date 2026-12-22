@@ -4,6 +4,7 @@
  *
  * Nothing here throws. A mail problem must never lose a request or block an approval.
  */
+import { dollars } from "./pricing-core";
 import { ownerEmails, publicSiteUrl, sendEmail } from "./notify";
 import { asText, firstName, layout, prettyTime, prettyVisitDate, when } from "./visit-emails";
 import { REQUEST_RESPONSE_HOURS, type TimeWindow } from "./request-core";
@@ -30,7 +31,8 @@ async function toCustomer(who: Who, subject: string, title: string, lines: [stri
 export async function notifyRequestSubmitted(r: SessionRequest, who: Who, change = false, answering?: SessionRequest) {
   const lines: [string, string][] = [
     ["Menu", r.dishes.join(", ")],
-    ["Plan", `${r.packageName} for ${r.people} ${r.people === 1 ? "person" : "people"}`],
+    ["Plan", r.packageName],
+    ["Service quote", `${dollars(r.priceCents)} plus actual groceries`],
     ["Times that work", windowsText(r.windows)],
   ];
   await toCustomer(
@@ -111,6 +113,7 @@ export async function notifyConfirmed(v: ScheduleEvent, r: SessionRequest, who: 
   const lines: [string, string][] = [
     ["When", when(v)],
     ["Menu", v.dishes.join(", ")],
+    ["Service quote", `${dollars(v.priceCents)} plus actual groceries`],
     ["Your chef", firstName(v.chef)],
     ["Where", where(r) || v.address || v.location],
   ];

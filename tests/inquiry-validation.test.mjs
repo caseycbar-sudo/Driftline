@@ -61,3 +61,10 @@ test("general contact message needs a message; unknown topics become 'Something 
   assert.equal(ok.inquiry.occasion, "Something else");
   assert.equal(validateInquiry({ inquiryType: "general", fullName: "Chris", email: "c@example.com", details: "" }, NOW).field, "details");
 });
+
+
+test("meal prep inquiry preserves the selected service plan", () => {
+  const result = validateInquiry({ inquiryType: "meal_prep", fullName: "Morgan", email: "m@example.com", zip: "97103", packageName: "5 meals for 6" }, NOW);
+  assert.equal(result.ok, true);
+  assert.equal(result.inquiry.packageName, "5 meals for 6");
+});

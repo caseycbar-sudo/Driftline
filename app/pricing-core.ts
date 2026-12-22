@@ -188,3 +188,27 @@ export function quoteMealPrepService(meals: number, people: number): MealPrepSer
   if (!Number.isSafeInteger(totalCents)) return null;
   return { meals, people, baseCents, additionalMealsCents, additionalPeopleCents, totalCents };
 }
+
+/** Booking limits retain the existing five-meal and eight-person visit capacity. */
+export const MIN_MEALS = 2;
+export const MAX_MEALS = 5;
+export const MIN_MEAL_PEOPLE = 2;
+export const MAX_MEAL_PEOPLE = 8;
+
+export function quoteBookedMealPrep(meals: number, people: number) {
+  if (meals > MAX_MEALS || people > MAX_MEAL_PEOPLE) return null;
+  const quote = quoteMealPrepService(meals, people);
+  return quote ? { ...quote, packageName: `${meals} meals for ${people}`, portions: meals * people } : null;
+}
+
+/** New service bookings carry their dimensions through the existing schedule fields. */
+export function bookedMealPrepFromName(name: string) {
+  const match = /^(\d+) meals for (\d+)$/.exec(name);
+  return match ? quoteBookedMealPrep(Number(match[1]), Number(match[2])) : null;
+}
+
+/** Preserve calculator dimensions through sign-in and into the dish picker. */
+export function mealPrepPlanPath(meals: number, people: number) {
+  const quote = quoteBookedMealPrep(meals, people);
+  return quote ? `/account/plan?meals=${quote.meals}&people=${quote.people}` : "/account/plan";
+}

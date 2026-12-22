@@ -5,13 +5,12 @@ import { getOrCreateCustomer } from "../../../db/customers";
 import { getPricing } from "../../../db/pricing";
 import { getCookbook } from "../../../db/cookbook";
 import { createRequest, getRequest, listForCustomer, patchRequest, type SessionRequest } from "../../../db/requests";
-import { getEvent, patchEvent } from "../../../db/schedule";
+import { getEvent } from "../../../db/schedule";
 import { squareConfig } from "../../square";
 import { createInquiry } from "../../../db/private-chef";
 import { notifyNewInquiry } from "../../notify";
 import { unavailableBetween } from "../../../db/availability";
-import { BUSINESS_PHONE, earliestDate, insideCancelWindow, isDessertCategory, isOpenForCustomerChange, latestDate, parseRequestInput, planFor, priceMenu, profileGaps } from "../../request-core";
-import { menuPackageName } from "../../pricing-core";
+import { BUSINESS_PHONE, earliestDate, insideCancelWindow, isDessertCategory, isOpenForCustomerChange, latestDate, parseRequestInput, profileGaps } from "../../request-core";
 import { notifyCustomerCancelled, notifyOwnerLateChangeAttempt, notifyRequestSubmitted } from "../../request-emails";
 import { customerView } from "../../request-view";
 import { unreadByRequest } from "../../../db/messages";
@@ -82,7 +81,8 @@ export async function POST(request: Request) {
   const dessertIds = new Set(cookbook.filter((r) => r.side === "meal-prep" && isDessertCategory(r.category)).map((r) => r.id));
   const parsed = parseRequestInput({ ...body, city: body.city || profile.city }, pricing, Date.now(), unavailable, dessertIds);
   if (!parsed.ok) return fail(parsed.error, 400, parsed.field);
-  const input = parsed.input;
+  const { input, quote } = parsed;
+  if (body.acceptedQuote !== true || body.quotedServiceCents !== quote.totalCents) return fail("Review and confirm the current service quote before submitting.", 409, "menu");
 
   const dishes: string[] = [];
   for (const id of input.recipeIds) {
@@ -90,30 +90,12 @@ export async function POST(request: Request) {
     if (!recipe) return fail("One of those dishes isn't on the meal prep menu any more.", 400, "menu");
     dishes.push(recipe.title);
   }
-  // Menu pricing: the visit fee plus each dish at its tier price, groceries included.
-  // Packages: the smallest package that holds the portions (groceries are billed on top).
-  let packageName: string;
-  let priceCents: number;
-  if (pricing.menu.enabled) {
-    const quote = priceMenu(
-      input.recipeIds.map((id) => ({ id, category: cookbook.find((r) => r.id === id)?.category ?? "" })),
-      input.people,
-      pricing,
-    );
-    if (!quote) return fail("We couldn't price that menu. Try fewer dishes or people.", 400, "menu");
-    packageName = menuPackageName(input.people);
-    priceCents = quote.totalCents;
-  } else {
-    const plan = planFor(input.entrees, input.people, pricing)!;
-    packageName = plan.package.name;
-    priceCents = plan.package.priceCents;
-  }
   const data = {
     recipeIds: input.recipeIds,
     dishes,
     people: input.people,
-    packageName,
-    priceCents,
+    packageName: quote.packageName,
+    priceCents: quote.totalCents,
     address: input.address || profile.streetAddress,
     city: input.city,
     windows: input.windows,
@@ -136,6 +118,7 @@ export async function POST(request: Request) {
   const mayHaveVisit = existing.status === "scheduled" || existing.status === "change_requested" || existing.status === "needs_new_time";
   const booked = mayHaveVisit && existing.scheduleEventId > 0 ? await getEvent(existing.scheduleEventId) : null;
   const liveVisit = booked && booked.status !== "cancelled" ? booked : null;
+  if (liveVisit?.status === "completed") return fail("Completed visits cannot be changed.", 409);
   if (liveVisit?.serviceDate && insideCancelWindow(liveVisit.serviceDate, liveVisit.startTime)) {
     await notifyOwnerLateChangeAttempt(liveVisit, who, "change");
     return fail(`This visit is less than 48 hours away. Please call or text Driftline at ${BUSINESS_PHONE} so we can work it out together.`, 409);
@@ -144,15 +127,14 @@ export async function POST(request: Request) {
     // A chef is already booked: keep the visit until the admin approves the new time.
     status = "change_requested";
     scheduleEventId = existing.scheduleEventId;
-  } else if (existing.status === "awaiting_chef" && existing.scheduleEventId) {
-    // A chef was picked but hasn't accepted. Release that block and start over.
-    const event = await getEvent(existing.scheduleEventId);
-    if (event && event.status !== "cancelled") {
-      const released = await patchEvent(event.id, { status: "cancelled" });
-      if (released) await notifyCustomerCancelled(released, who, true);
-    }
   }
-  const updated = await patchRequest(existing.id, { ...data, status, scheduleEventId, suggestedTimes: [], adminNote: "", remindedAt: "" });
+  const releaseId = existing.status === "awaiting_chef" ? existing.scheduleEventId : 0;
+  const updated = await patchRequest(existing.id, { ...data, status, scheduleEventId, suggestedTimes: [], adminNote: "", remindedAt: "" }, existing.updatedAt, releaseId);
+  if (!updated) return fail("The request or visit changed. Refresh and try again.", 409);
+  if (releaseId) {
+    const released = await getEvent(releaseId);
+    if (released) await notifyCustomerCancelled(released, who, true);
+  }
   if (updated) await notifyRequestSubmitted(updated, who, true, existing);
   return NextResponse.json(updated ? await customerView(updated) : { ok: true });
 }

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "./index";
 import { billingProfiles, payments } from "./schema";
 
@@ -81,13 +81,13 @@ export async function upsertVisitCharge(input: {
  * Atomically move a payment from one of `from` to `to`. Returns false when
  * another request got there first, which is what stops double charging.
  */
-export async function claimPayment(id: number, from: string[], to: string, patch: Partial<PaymentRow> = {}) {
+export async function claimPayment(id: number, from: string[], to: string, patch: Partial<PaymentRow> = {}, expectedUpdatedAt?: string) {
   const rows = await getDb()
     .update(payments)
-    .set({ ...patch, status: to, updatedAt: now() })
-    .where(and(eq(payments.id, id), inArray(payments.status, from)))
-    .returning({ id: payments.id });
-  return rows.length > 0;
+    .set({ ...patch, status: to, updatedAt: expectedUpdatedAt ? new Date(Math.max(Date.now(), Date.parse(expectedUpdatedAt) + 1)).toISOString() : now() })
+    .where(and(eq(payments.id, id), inArray(payments.status, from), expectedUpdatedAt === undefined ? undefined : eq(payments.updatedAt, expectedUpdatedAt)))
+    .returning();
+  return rows[0] ?? null;
 }
 
 export async function updatePayment(id: number, patch: Partial<PaymentRow>) {
@@ -102,25 +102,24 @@ export async function createPayLinkRow(input: {
   customerEmail: string;
   description: string;
   amountCents: number;
+  serviceCents: number;
+  groceryCents: number;
   scheduleEventId: number;
   createdBy: string;
   environment: string;
 }) {
   const t = now();
-  const [row] = await getDb()
-    .insert(payments)
-    .values({
-      ...input,
-      customerEmail: input.customerEmail.toLowerCase(),
-      kind: "pay_link",
-      serviceCents: input.amountCents,
-      groceryCents: 0,
-      status: "pending",
-      idempotencyKey: `link-${crypto.randomUUID()}`,
-      createdAt: t,
-      updatedAt: t,
-    })
-    .returning();
+  // One active/in-flight link per visit. The conditional insert is atomic in D1.
+  const key = `link-${crypto.randomUUID()}`;
+  const db = getDb();
+  await db.run(sql`INSERT INTO payments
+    (customer_email, description, amount_cents, service_cents, grocery_cents, schedule_event_id, created_by, environment, kind, status, idempotency_key, created_at, updated_at)
+    SELECT ${input.customerEmail.toLowerCase()}, ${input.description}, ${input.amountCents}, ${input.serviceCents}, ${input.groceryCents}, ${input.scheduleEventId}, ${input.createdBy}, ${input.environment}, 'pay_link', 'pending', ${key}, ${t}, ${t}
+    WHERE ${input.scheduleEventId} = 0 OR NOT EXISTS (
+      SELECT 1 FROM payments WHERE schedule_event_id = ${input.scheduleEventId} AND kind = 'pay_link'
+      AND status IN ('pending', 'unknown', 'link_sent', 'paid')
+    )`);
+  const [row] = await db.select().from(payments).where(eq(payments.idempotencyKey, key)).limit(1);
   return row;
 }
 

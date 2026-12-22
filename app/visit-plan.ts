@@ -8,7 +8,7 @@
  *   - how many different entrées the package includes,
  *   - how many "big project" dishes can be in one visit,
  *   - an estimate of total kitchen time, shown green / amber / red.
- * Every plan is 3 to 5 entrées plus 1 dessert. The dessert doesn't use an entrée
+ * Every plan is 2 to 5 entrées plus 1 dessert. The dessert doesn't use an entrée
  * slot, but its time still counts. Pure module so it can be tested and used on any screen.
  */
 
@@ -21,8 +21,8 @@ export const VISIT_OVERHEAD_MIN = 45;
 export const TARGET_MIN = 180;
 export const LIMIT_MIN = 240;
 export const DESSERT_LIMIT = 1;
-/** Every plan is 3 to 5 entrées (keep in step with MIN_ENTREES / MAX_ENTREES in request-core). */
-const MIN_ENTREES = 3;
+/** Every plan is 2 to 5 entrées (keep in step with MIN_ENTREES / MAX_ENTREES in request-core). */
+const MIN_ENTREES = 2;
 const MAX_ENTREES = 5;
 /** What we assume for a dish typed in by hand (not in the cookbook). */
 const UNKNOWN = { active: 60, total: 90 };
@@ -38,7 +38,7 @@ export function effortOf(dish: { active?: number; total?: number }): Effort {
   return "Medium";
 }
 
-/** Different entrées a visit covers. The same for every package: 3 to 5, plus 1 dessert. */
+/** Different entrées a visit covers. The same for every package: 2 to 5, plus 1 dessert. */
 export function entreeLimit(portions: number): number {
   void portions;
   return MAX_ENTREES;

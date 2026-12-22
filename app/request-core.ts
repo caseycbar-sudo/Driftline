@@ -3,10 +3,12 @@
  * pages, the admin inbox and the server. Pure functions only (no database or
  * framework imports) so they can be unit tested.
  */
+import { quoteBookedMealPrep, MIN_MEALS } from "./pricing-core.ts";
 import type { DishTier, MealPrepPackage, Pricing } from "./pricing-core";
 
-/** Every meal prep plan is 3 to 5 entrées, plus 1 dessert (optional, and it doesn't change the price). */
-export const MIN_ENTREES = 3;
+/** Every meal prep plan is 2 to 5 entrées, plus 1 dessert (optional, and it doesn't change the price). */
+export const MIN_ENTREES = MIN_MEALS;
+const LEGACY_MIN_ENTREES = 3;
 export const MAX_ENTREES = 5;
 export const MAX_DESSERTS = 1;
 /** Most dishes in one request: the entrées plus the dessert. */
@@ -92,7 +94,7 @@ export type Plan = { package: MealPrepPackage; portionsNeeded: number };
  * package that holds them. Null until there are enough dishes.
  */
 export function planFor(items: number, people: number, pricing: Pricing): Plan | null {
-  if (!Number.isInteger(items) || items < MIN_ENTREES || items > MAX_ENTREES) return null;
+  if (!Number.isInteger(items) || items < LEGACY_MIN_ENTREES || items > MAX_ENTREES) return null;
   if (!Number.isInteger(people) || people < 1 || people > maxPeopleFor(items, pricing)) return null;
   const portionsNeeded = portionsFor(items, people);
   const pkg = [...pricing.mealPrep].sort((a, b) => a.portions - b.portions).find((p) => p.portions >= portionsNeeded);
@@ -129,13 +131,13 @@ export function priceMenu(dishes: readonly MenuDish[], people: number, pricing: 
   if (!Number.isInteger(people) || people < 1 || people > MAX_PEOPLE) return null;
   const desserts = dishes.filter((d) => isDessertCategory(d.category)).length;
   const entrees = dishes.length - desserts;
-  if (menuProblem(entrees, desserts)) return null;
+  if (entrees < LEGACY_MIN_ENTREES || menuProblem(entrees, desserts)) return null;
   const portionsEach = people * PORTIONS_PER_DISH_PER_PERSON;
   const lines = dishes.map((d) => {
     const tier = tierFor(pricing, d);
     return { id: d.id, tier: tier.key, portions: portionsEach, perPortionCents: tier.perPortionCents, totalCents: portionsEach * tier.perPortionCents };
   });
-  const extraEntreeCents = Math.max(0, entrees - MIN_ENTREES) * pricing.menu.extraEntreeCents;
+  const extraEntreeCents = Math.max(0, entrees - LEGACY_MIN_ENTREES) * pricing.menu.extraEntreeCents;
   const totalCents = pricing.menu.visitFeeCents + extraEntreeCents + lines.reduce((sum, l) => sum + l.totalCents, 0);
   return { people, entrees, portions: portionsEach * dishes.length, visitFeeCents: pricing.menu.visitFeeCents, extraEntreeCents, lines, totalCents };
 }
@@ -143,7 +145,7 @@ export function priceMenu(dishes: readonly MenuDish[], people: number, pricing: 
 /** A "from" price for the start page: the minimum menu (3 entrées) all in the default tier. */
 export function menuStartingPrice(pricing: Pricing, people: number): { totalCents: number; portions: number } | null {
   if (!Number.isInteger(people) || people < 1 || people > MAX_PEOPLE) return null;
-  const portions = MIN_ENTREES * people * PORTIONS_PER_DISH_PER_PERSON;
+  const portions = LEGACY_MIN_ENTREES * people * PORTIONS_PER_DISH_PER_PERSON;
   return { portions, totalCents: pricing.menu.visitFeeCents + portions * pricing.menu.tiers[0].perPortionCents };
 }
 
@@ -154,8 +156,8 @@ export type StartPick = { people: number; dishes: number; portions: number; pkg:
  * smallest menu. It uses planFor, so the start page never promises a price the plan builder won't show.
  */
 export function startPick(packages: readonly MealPrepPackage[], people: number): StartPick | null {
-  const plan = planFor(MIN_ENTREES, people, { mealPrep: [...packages] } as Pricing);
-  return plan ? { people, dishes: MIN_ENTREES, portions: plan.portionsNeeded, pkg: plan.package } : null;
+  const plan = planFor(LEGACY_MIN_ENTREES, people, { mealPrep: [...packages] } as Pricing);
+  return plan ? { people, dishes: LEGACY_MIN_ENTREES, portions: plan.portionsNeeded, pkg: plan.package } : null;
 }
 
 export const BUSINESS_PHONE = "(503) 741-9630";
@@ -298,16 +300,17 @@ export type RequestInput = {
  * Validate what a customer sends when they request (or change) a session.
  * `dessertIds` are the cookbook's dessert recipes, so the menu can be split into entrées and a dessert.
  */
-export function parseRequestInput(body: Record<string, unknown>, pricing: Pricing, now = Date.now(), unavailable: readonly string[] = [], dessertIds: ReadonlySet<number> = new Set()): { ok: true; input: RequestInput } | { ok: false; error: string; field?: string } {
-  const ids = Array.isArray(body.recipeIds) ? body.recipeIds.map((v) => Math.round(Number(v))).filter((n) => Number.isInteger(n) && n > 0) : [];
-  const recipeIds = [...new Set(ids)];
+export function parseRequestInput(body: Record<string, unknown>, _pricing: Pricing, now = Date.now(), unavailable: readonly string[] = [], dessertIds: ReadonlySet<number> = new Set()): { ok: true; input: RequestInput; quote: NonNullable<ReturnType<typeof quoteBookedMealPrep>> } | { ok: false; error: string; field?: string } {
+  const ids = Array.isArray(body.recipeIds) ? body.recipeIds : [];
+  if (ids.some((id) => !Number.isSafeInteger(id) || id <= 0) || new Set(ids).size !== ids.length) return { ok: false, error: "Pick distinct valid recipes.", field: "menu" };
+  const recipeIds = ids as number[];
   const desserts = recipeIds.filter((id) => dessertIds.has(id)).length;
   const entrees = recipeIds.length - desserts;
   const problem = menuProblem(entrees, desserts);
   if (problem) return { ok: false, error: problem, field: "menu" };
-  const people = Math.round(Number(body.people) || DEFAULT_PEOPLE);
-  const peopleFit = pricing.menu.enabled ? people >= 1 && people <= MAX_PEOPLE : Boolean(planFor(entrees, people, pricing));
-  if (!peopleFit) return { ok: false, error: "That many people is more than one visit can cook for. Try fewer dishes or people.", field: "people" };
+  const people = body.people as number;
+  const quote = quoteBookedMealPrep(entrees, people);
+  if (!quote) return { ok: false, error: "Choose a whole number of people from 2 to 8.", field: "people" };
   const city = text(body.city, 40);
   if (city && !inServiceArea(city)) {
     return { ok: false, error: "We don't cook in that area yet. Email us and we'll tell you when that changes.", field: "city" };
@@ -317,6 +320,7 @@ export function parseRequestInput(body: Record<string, unknown>, pricing: Pricin
   if (body.acceptedPolicy !== true) return { ok: false, error: "Please read and accept the cancellation policy.", field: "policy" };
   return {
     ok: true,
+    quote,
     input: {
       recipeIds,
       entrees,

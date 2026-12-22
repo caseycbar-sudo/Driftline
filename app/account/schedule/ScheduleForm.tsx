@@ -37,6 +37,7 @@ export default function ScheduleForm(props: {
     [access, setAccess] = useState(initial?.accessNotes ?? profile.accessNotes),
     [kitchen, setKitchen] = useState(initial?.kitchenNotes ?? profile.kitchenNotes),
     [policy, setPolicy] = useState(false),
+    [acceptedQuote, setAcceptedQuote] = useState<number | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [waitlisted, setWaitlisted] = useState(false),
@@ -83,6 +84,8 @@ export default function ScheduleForm(props: {
           id: props.editId,
           recipeIds: props.recipeIds,
           people: props.people,
+          quotedServiceCents: props.priceCents,
+          acceptedQuote: acceptedQuote === props.priceCents,
           windows,
           address: other ? address : "",
           city,
@@ -118,7 +121,7 @@ export default function ScheduleForm(props: {
             <h2>When can we come?</h2>
           </div>
           <p>
-            {props.planName} · {money(props.priceCents)} · {props.dishes.length - (props.dessert ? 1 : 0)} entrées{props.dessert ? " plus a dessert" : ""} for {props.people} {props.people === 1 ? "person" : "people"}. <Link href={`/account/plan?items=${props.recipeIds.join(",")}&people=${props.people}${props.editId ? `&edit=${props.editId}` : ""}`}>Change menu</Link>
+            {props.editId ? "Proposed updated quote: " : ""}{props.planName} · {money(props.priceCents)} service fee · groceries separate{props.dessert ? " · includes optional dessert" : ""}. <Link href={`/account/plan?items=${props.recipeIds.join(",")}&people=${props.people}${props.editId ? `&edit=${props.editId}` : ""}`}>Change menu</Link>
           </p>
         </div>
         <p>{props.dishes.join(", ")}</p>
@@ -131,7 +134,7 @@ export default function ScheduleForm(props: {
 
         {props.needsCard ? (
           <p className="plan-warning">
-            Save a card under <Link href="/account#billing">Card &amp; receipts</Link> before sending a request. It is only charged after your visit is done, {props.groceriesIncluded ? "for the price shown, groceries included." : "for the package price plus groceries."}
+            Save a card under <Link href="/account#billing">Card &amp; receipts</Link> before sending a request. It is only charged after your visit is done, {props.groceriesIncluded ? "for the price shown, groceries included." : "for the service price plus groceries."}
           </p>
         ) : null}
 
@@ -256,6 +259,9 @@ export default function ScheduleForm(props: {
           </label>
         </div>
 
+        <label className="check">
+          <input type="checkbox" required checked={acceptedQuote === props.priceCents} onChange={e => setAcceptedQuote(e.target.checked ? props.priceCents : null)}/> I agree to the {money(props.priceCents)} service price plus actual grocery costs.
+        </label>
         <label className="wide check">
           <input type="checkbox" checked={policy} onChange={(e) => setPolicy(e.target.checked)} required /> {CANCELLATION_POLICY}
         </label>
@@ -277,7 +283,7 @@ export default function ScheduleForm(props: {
           </div>
         ) : null}
         <div className="save-row">
-          <button disabled={busy || outside || profile.gaps.length > 0 || props.needsCard || windows.length === 0}>{busy ? "Sending…" : props.editId ? "Send change request" : "Send request"}<span>→</span></button>
+          <button disabled={acceptedQuote !== props.priceCents || busy || outside || profile.gaps.length > 0 || props.needsCard || windows.length === 0}>{busy ? "Sending…" : props.editId ? "Send change request" : "Send request"}<span>→</span></button>
           <p>Nothing is booked yet. We&apos;ll confirm within {REQUEST_RESPONSE_HOURS} hours.</p>
         </div>
       </form>

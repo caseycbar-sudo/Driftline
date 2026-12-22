@@ -5,10 +5,10 @@ import { recipes } from "../app/cookbook/recipes.ts";
 
 const byId = (id) => recipes.find((r) => r.id === id);
 
-test("every package is 3 to 5 entrées plus 1 dessert", () => {
+test("every package is 2 to 5 entrées plus 1 dessert", () => {
   for (const portions of [6, 8, 12, 16, 20, 24, 32]) {
     assert.equal(entreeLimit(portions), 5);
-    assert.equal(packageAllowance(portions), "3 to 5 entrées + 1 dessert");
+    assert.equal(packageAllowance(portions), "2 to 5 entrées + 1 dessert");
   }
 });
 

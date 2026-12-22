@@ -135,13 +135,17 @@ const COLUMNS = {
 const JSON_FIELDS = new Set(["recipeIds", "dishes", "windows", "suggestedTimes"]);
 
 /** Update only the fields given. */
-export async function patchRequest(id: number, patch: Partial<Record<keyof typeof COLUMNS, unknown>>) {
+export async function patchRequest(id: number, patch: Partial<Record<keyof typeof COLUMNS, unknown>>, expectedUpdatedAt?: string, cancelVisitId?: number) {
   const keys = (Object.keys(patch) as (keyof typeof COLUMNS)[]).filter((k) => k in COLUMNS);
   if (keys.length) {
-    await database()
-      .prepare(`UPDATE session_requests SET ${keys.map((k) => `${COLUMNS[k]} = ?`).join(", ")}, updated_at = ? WHERE id = ?`)
-      .bind(...keys.map((k) => (JSON_FIELDS.has(k) ? JSON.stringify(patch[k]) : patch[k])), new Date().toISOString(), id)
-      .run();
+    const db = database();
+    const now = new Date(Math.max(Date.now(), expectedUpdatedAt ? Date.parse(expectedUpdatedAt) + 1 : 0)).toISOString();
+    const update = db.prepare(`UPDATE session_requests SET ${keys.map((k) => `${COLUMNS[k]} = ?`).join(", ")}, updated_at = ? WHERE id = ?${expectedUpdatedAt === undefined ? "" : " AND updated_at = ?"} AND NOT EXISTS (SELECT 1 FROM schedule_events WHERE id = session_requests.schedule_event_id AND status = 'completed')`)
+      .bind(...keys.map((k) => (JSON_FIELDS.has(k) ? JSON.stringify(patch[k]) : patch[k])), now, id, ...(expectedUpdatedAt === undefined ? [] : [expectedUpdatedAt]));
+    const result = cancelVisitId
+      ? (await db.batch([update, db.prepare("UPDATE schedule_events SET status = 'cancelled', updated_at = ? WHERE id = ? AND status != 'completed' AND changes() = 1").bind(now, cancelVisitId)]))[0]
+      : await update.run();
+    if (!result.meta.changes) return null;
   }
   return getRequest(id);
 }

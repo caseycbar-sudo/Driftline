@@ -3,11 +3,14 @@ import { requireStaffRole } from "../../../staff-auth";
 import { isCrossSiteRequest } from "../../../auth-core";
 import { getCustomer } from "../../../../db/customers";
 import { getRequest, listInbox, patchRequest, type SessionRequest } from "../../../../db/requests";
-import { VISIT_DEFAULTS, createEvent, getEvent, linkRequest, listAwaitingChef, listChefDay, patchEvent, setChefResponse } from "../../../../db/schedule";
+import { VISIT_DEFAULTS, approveRequestVisit, getEvent, listAwaitingChef, listChefDay, patchEvent, setChefResponse } from "../../../../db/schedule";
 import { listStaff } from "../../../../db/staff";
 import { findChefConflicts, isRealDate, type VisitInput } from "../../../schedule-core";
 import { parseApproval, startTimesIn, type TimeWindow } from "../../../request-core";
 import { notifyCancelledByDriftline, notifyChefAssigned, notifyChefReleased, notifyDeclined, notifyNeedsNewTime } from "../../../request-emails";
+import { bookedMealPrepFromName } from "../../../pricing-core";
+import { getCookbook } from "../../../../db/cookbook";
+import { validateMealPrepVisit } from "../../../meal-prep-visit";
 import { notifyVisitChange } from "../../../visit-emails";
 
 export const dynamic = "force-dynamic";
@@ -84,9 +87,10 @@ export async function POST(request: Request) {
     const clash = findChefConflicts({ ...v, chefEmail: chef.email }, await listChefDay(chef.email, v.serviceDate));
     if (clash.length && body.force !== true) return fail(`${chef.fullName} is already booked with ${clash.map((c) => c.household).join(", ")} then.`, 409, { conflict: true });
     const before = v.chefEmail ? v : null;
-    const after = await patchEvent(v.id, { chef: chef.fullName, chefEmail: chef.email });
+    const after = await patchEvent(v.id, { chef: chef.fullName, chefEmail: chef.email }, v.updatedAt);
+    if (!after) return fail("The visit changed.", 409);
     if (after) {
-      await setChefResponse(v.id, "pending");
+      if (!(await setChefResponse(v.id, "pending", after.updatedAt))) return fail("The visit changed.", 409);
       if (before && before.chefEmail !== chef.email) await notifyChefReleased(before);
       await notifyChefAssigned(after, true);
     }
@@ -101,8 +105,8 @@ export async function POST(request: Request) {
   if (action === "cancel") {
     if (r.status === "cancelled") return fail("That session is already canceled.", 409);
     const visit = r.scheduleEventId ? await getEvent(r.scheduleEventId) : null;
-    const live = visit && visit.status !== "cancelled" ? await patchEvent(visit.id, { status: "cancelled" }) : null;
-    await patchRequest(r.id, { status: "cancelled" });
+    const live = visit && visit.status !== "cancelled" ? visit : null;
+    if (!(await patchRequest(r.id, { status: "cancelled" }, r.updatedAt, live?.id))) return fail("The request changed or the visit is completed.", 409);
     await notifyCancelledByDriftline(r, who, live);
     return NextResponse.json({ ok: true });
   }
@@ -116,7 +120,8 @@ export async function POST(request: Request) {
       .filter((t) => isRealDate(t.date) && TIME.test(t.from) && TIME.test(t.to) && t.to > t.from)
       .slice(0, 5);
     if (!note && !times.length) return fail("Add a note or at least one time for the customer.");
-    const updated = await patchRequest(r.id, { status: "needs_new_time", suggestedTimes: times, adminNote: note });
+    const updated = await patchRequest(r.id, { status: "needs_new_time", suggestedTimes: times, adminNote: note }, r.updatedAt);
+    if (!updated) return fail("The request changed.", 409);
     if (updated) await notifyNeedsNewTime(updated, who);
     return NextResponse.json({ ok: true });
   }
@@ -124,19 +129,33 @@ export async function POST(request: Request) {
   if (action === "decline") {
     if (!note) return fail("Tell the customer why, even briefly.");
     // A change request that can't happen leaves the booked visit as it was.
-    const keep = r.status === "change_requested" && r.scheduleEventId > 0;
-    const updated = await patchRequest(r.id, { status: keep ? "scheduled" : "declined", adminNote: note });
+    const keep = ["change_requested", "needs_new_time"].includes(r.status) && r.scheduleEventId > 0;
+    const booked = keep ? await getEvent(r.scheduleEventId) : null;
+    const quote = booked && bookedMealPrepFromName(booked.packageName);
+    const cookbook = booked ? await getCookbook() : [];
+    const restored = booked && quote ? {
+      dishes: booked.dishes, packageName: booked.packageName, priceCents: booked.priceCents, people: quote.people,
+      recipeIds: booked.dishes.map(title => cookbook.find(recipe => recipe.side === "meal-prep" && recipe.title === title)?.id).filter((id): id is number => id !== undefined),
+      address: booked.address, city: booked.location, accessNotes: booked.accessNotes,
+      windows: [{ date: booked.serviceDate, from: booked.startTime, to: booked.endTime }],
+    } : {};
+    const updated = await patchRequest(r.id, { ...restored, status: keep ? "scheduled" : "declined", adminNote: note }, r.updatedAt);
+    if (!updated) return fail("The request changed.", 409);
     if (updated) await notifyDeclined(updated, who, keep);
     return NextResponse.json({ ok: true });
   }
 
   if (action !== "approve") return fail("Unknown action.");
+  if (body.expectedUpdatedAt !== r.updatedAt) return fail("The customer request changed. Refresh and review the current quote.", 409);
   const parsed = parseApproval(body);
   if (!parsed.ok) return fail(parsed.error);
   const chef = (await listStaff()).find((s) => s.email === parsed.chefEmail && s.role === "chef" && s.status === "active");
   if (!chef) return fail("That chef isn't available to schedule.");
   const existing = r.scheduleEventId ? await getEvent(r.scheduleEventId) : null;
   const live = existing && existing.status !== "cancelled" ? existing : null;
+  if (live?.status === "completed") return fail("Completed visits cannot be changed.", 409);
+  const menuError = validateMealPrepVisit({ ...r, serviceType: "meal_prep" }, await getCookbook());
+  if (menuError) return fail(menuError);
   const clash = findChefConflicts(
     { id: live?.id ?? 0, serviceDate: parsed.date, startTime: parsed.startTime, endTime: parsed.endTime, chefEmail: chef.email, status: "scheduled", household: "" },
     await listChefDay(chef.email, parsed.date),
@@ -165,27 +184,13 @@ export async function POST(request: Request) {
     priceCents: r.priceCents,
   };
 
-  if (live) {
-    // An approved change. The same chef keeps it; a different chef has to accept.
-    const sameChef = live.chefEmail.toLowerCase() === chef.email;
-    const after = await patchEvent(live.id, fields);
-    await patchRequest(r.id, { status: sameChef ? "scheduled" : "awaiting_chef", adminNote: note, suggestedTimes: [] });
-    if (after) {
-      if (sameChef) {
-        await notifyVisitChange(after, live);
-      } else {
-        await setChefResponse(live.id, "pending");
-        await notifyChefReleased(live);
-        await notifyChefAssigned(after, true);
-      }
-    }
-    return NextResponse.json({ ok: true });
+  const sameChef = Boolean(live && live.chefEmail.toLowerCase() === chef.email && live.chefResponse === "accepted");
+  const after = await approveRequestVisit(r, admin.email, { ...VISIT_DEFAULTS, ...live, ...fields }, live, sameChef, note);
+  if (!after) return fail("The request or visit changed. Refresh and try again.", 409);
+  if (sameChef && live) await notifyVisitChange(after, live);
+  else {
+    if (live) await notifyChefReleased(live);
+    await notifyChefAssigned(after, Boolean(live));
   }
-
-  // A new visit. The chef hears first; the customer hears once the chef accepts.
-  const created = await createEvent(admin.email, { ...VISIT_DEFAULTS, ...fields } as VisitInput);
-  await linkRequest(created.id, r.id, "pending");
-  await patchRequest(r.id, { status: "awaiting_chef", scheduleEventId: created.id, adminNote: note, suggestedTimes: [] });
-  await notifyChefAssigned(created);
-  return NextResponse.json({ ok: true, visitId: created.id });
+  return NextResponse.json({ ok: true, visitId: after.id });
 }

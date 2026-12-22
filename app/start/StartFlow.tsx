@@ -3,10 +3,9 @@
 import { useState } from "react";
 import BrandLogo from "../BrandLogo";
 import SignInForm from "../signin/SignInForm";
-import type { Pricing } from "../pricing-core";
-import { dollars, type MealPrepPackage, type MenuPricing } from "../pricing-core";
+import { dollars, quoteBookedMealPrep } from "../pricing-core";
 import Link from "next/link";
-import { BUSINESS_PHONE, menuStartingPrice, startPick } from "../request-core";
+import { BUSINESS_PHONE } from "../request-core";
 import { HOUSEHOLD_SIZES, afterSignupPath } from "../start-core";
 
 type Step = "welcome" | "what" | "people" | "plan" | "account";
@@ -14,21 +13,13 @@ const PHONE_HREF = `tel:+1${BUSINESS_PHONE.replace(/\D/g, "")}`;
 const TEXT_HREF = `sms:+1${BUSINESS_PHONE.replace(/\D/g, "")}`;
 
 export default function StartFlow({
-  packages,
-  menu,
-  pantryKit,
   googleEnabled,
 }: {
-  packages: MealPrepPackage[];
-  menu: MenuPricing;
-  pantryKit: number;
   googleEnabled: boolean;
 }) {
   const [step, setStep] = useState<Step>("welcome");
   const [people, setPeople] = useState(2);
-  const menuOn = menu.enabled;
-  const pick = menuOn ? null : startPick(packages, people);
-  const from = menuOn ? menuStartingPrice({ menu } as Pricing, people) : null;
+  const from = quoteBookedMealPrep(2, people);
   const stepNumber = { welcome: 0, what: 1, people: 2, plan: 3, account: 4 }[step];
 
   return (
@@ -113,7 +104,7 @@ export default function StartFlow({
               ))}
             </div>
             <p className="dp-start-fine">
-              Six or more? <a href={PHONE_HREF}>Call us</a> and we&apos;ll build a plan that fits.
+              More than eight? <a href={PHONE_HREF}>Call us</a> and we&apos;ll build a plan that fits.
             </p>
             <button className="dp-start-back" onClick={() => setStep("what")}>
               ← Back
@@ -133,36 +124,14 @@ export default function StartFlow({
                 </h1>
                 <div className="dp-start-price">
                   <b>From {dollars(from.totalCents)}</b>
-                  <span>per visit, groceries included</span>
-                </div>
-                <ul className="dp-start-list">
-                  <li>You pick 3 to 5 dishes from our cookbook. The price is a visit fee ({dollars(menu.visitFeeCents)}) plus each dish.</li>
-                  <li>
-                    That price is for 3 {menu.tiers[0]?.name.toLowerCase()} entrées, {from.portions} portions for {people === 1 ? "you" : `your ${people}`}. Premium dishes and a dessert cost a little more, and you see your exact total as you choose.
-                  </li>
-                  <li>Your chef shops, cooks in your kitchen, portions and labels everything, and cleans up. Groceries and spices are included.</li>
-                </ul>
-                <button className="dp-start-big" onClick={() => setStep("account")}>
-                  Pick my dishes <span aria-hidden="true">→</span>
-                </button>
-                <p className="dp-start-fine">Next we just need your email, so your choices are saved.</p>
-              </>
-            ) : pick ? (
-              <>
-                <h1 className="dp-start-q">
-                  The <em>{pick.pkg.name}</em> plan
-                </h1>
-                <div className="dp-start-price">
-                  <b>{dollars(pick.pkg.priceCents)}</b>
                   <span>per visit, plus groceries at actual cost</span>
                 </div>
                 <ul className="dp-start-list">
+                  <li>Pick 2 to 5 meals from our cookbook. Each additional meal is $50, plus $10 per extra person per meal.</li>
                   <li>
-                    You pick {pick.dishes} dishes from our cookbook. That makes {pick.portions} portions for {people === 1 ? "you" : `your ${people}`}.
+                    That price is for 2 meals, {from.portions} portions for {people} people. See your service total as you choose.
                   </li>
-                  <li>Your chef shops, cooks in your kitchen, portions and labels everything, and cleans up.</li>
-                  <li>Spices, oil, salt and pepper come with the chef ({dollars(pantryKit)} pantry kit).</li>
-                  <li>Want more variety? Add dishes later and the price updates as you go.</li>
+                  <li>Your chef shops, cooks in your kitchen, portions and labels everything, and cleans up. Groceries are separate.</li>
                 </ul>
                 <button className="dp-start-big" onClick={() => setStep("account")}>
                   Pick my dishes <span aria-hidden="true">→</span>

@@ -1,4 +1,6 @@
 "use client";
+import { validateMealPrepVisit } from "../meal-prep-visit";
+import { bookedMealPrepFromName, quoteBookedMealPrep } from "../pricing-core";
 import { effortOf, formatMinutes, planVisit } from "../visit-plan";
 import { buildGroceryList } from "./grocery-list";
 import FredMeyerOrder from "./FredMeyerOrder";
@@ -190,7 +192,7 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
   // How long this visit will take and whether it fits the package (meal prep only).
   const visitPlan = useMemo(() => {
     if (!editing || (editing.serviceType ?? "meal_prep") !== "meal_prep" || !editing.dishes.length) return null;
-    const portions = pricePackages.find((p) => p.name === editing.packageName)?.portions ?? 12;
+    const portions = bookedMealPrepFromName(editing.packageName)?.portions ?? pricePackages.find((p) => p.name === editing.packageName)?.portions ?? 12;
     const dishes = editing.dishes.map((title) => {
       const r = recipes.find((x) => x.title.toLowerCase() === title.toLowerCase() && x.side === "meal-prep");
       return r ? { title, category: r.category, active: r.active, total: r.total } : { title };
@@ -214,7 +216,7 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
   const visitGroceries = useMemo(() => {
     if (!editing || !editing.dishes.length) return [];
     const pkg = pricePackages.find((p) => p.name === editing.packageName);
-    const portionsEach = editing.guestCount ? editing.guestCount : pkg ? Math.max(1, Math.round(pkg.portions / editing.dishes.length)) : 0;
+    const portionsEach = bookedMealPrepFromName(editing.packageName)?.people ?? (editing.guestCount ? editing.guestCount : pkg ? Math.max(1, Math.round(pkg.portions / editing.dishes.length)) : 0);
     const dishes = editing.dishes
       .map((title) => recipes.find((r) => r.title === title))
       .filter((r): r is NonNullable<typeof r> => Boolean(r?.ingredients?.length))
@@ -255,6 +257,15 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
       }
     } else {
       payload = { ...editing, repeatWeeks };
+    }
+    if (editing.serviceType === "meal_prep") {
+      const quote = bookedMealPrepFromName(editing.packageName);
+      const error = validateMealPrepVisit({ ...editing, priceCents: quote?.totalCents ?? 0 }, recipes);
+      if (error) { setFormError(error); return; }
+      if (!isExisting || original?.packageName !== editing.packageName || original?.customerEmail !== editing.customerEmail || original?.serviceType !== editing.serviceType || JSON.stringify(original?.dishes) !== JSON.stringify(editing.dishes)) {
+        if (!window.confirm(`Confirm the customer agreed to ${editing.packageName}: $${quote!.totalCents / 100} service plus actual groceries.`)) return;
+        payload.priceCents = quote!.totalCents;
+      }
     }
     setSaving(true);
     try {
@@ -366,7 +377,7 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
             contactPhone: account.phone || current.contactPhone,
             packageName:
               current.serviceType === "meal_prep"
-                ? pricePackages.find((p) => p.name === account.preferredPackage)?.name || current.packageName
+                ? (bookedMealPrepFromName(account.preferredPackage) ? account.preferredPackage : current.packageName)
                 : current.packageName,
           }
         : current,
@@ -726,19 +737,17 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
               </label>
               {editing.serviceType === "meal_prep" ? (
                 <label>
-                  Package
+                  Meals and people
                   <select
                     value={editing.packageName}
                     onChange={(e) => update("packageName", e.target.value)}
                   >
-                    <option value="">Choose a package…</option>
-                    {pricePackages.map((p) => (
-                      <option key={p.name} value={p.name}>
-                        {p.name} · {p.portions} portions · ${p.priceCents / 100}
-                      </option>
+                    <option value="">Choose meals and people…</option>
+                    {Array.from({ length: 4 }, (_, m) => Array.from({ length: 7 }, (_, p) => quoteBookedMealPrep(m + 2, p + 2)!)).flat().map(q => (
+                      <option key={q.packageName} value={q.packageName}>{q.packageName} · ${q.totalCents / 100}</option>
                     ))}
-                    {editing.packageName && !pricePackages.some((p) => p.name === editing.packageName) ? (
-                      <option value={editing.packageName}>{editing.packageName} (old package)</option>
+                    {editing.packageName && !bookedMealPrepFromName(editing.packageName) ? (
+                      <option value={editing.packageName} disabled>{editing.packageName} (legacy)</option>
                     ) : null}
                   </select>
                 </label>
@@ -806,7 +815,8 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
                   type="number"
                   min="0"
                   step="0.01"
-                  value={editing.priceCents ? editing.priceCents / 100 : ""}
+                  value={bookedMealPrepFromName(editing.packageName)?.totalCents ? bookedMealPrepFromName(editing.packageName)!.totalCents / 100 : editing.priceCents ? editing.priceCents / 100 : ""}
+                  readOnly={Boolean(bookedMealPrepFromName(editing.packageName))}
                   onChange={(e) => update("priceCents", Math.round(Math.max(0, Number(e.target.value) || 0) * 100))}
                   placeholder={
                     editing.serviceType === "meal_prep"
@@ -816,7 +826,7 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
                 />
                 <small className="field-help">
                   {editing.serviceType === "meal_prep"
-                    ? "Leave blank to charge the package price. Groceries are added from the chef's receipt."
+                    ? "Service bookings use the calculated price. Groceries are added from the chef's receipt."
                     : "For your records. Send the pay link from Billing."}
                 </small>
               </label>

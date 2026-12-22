@@ -6,18 +6,11 @@ import SiteFooter from "../SiteFooter";
 import "../home.css";
 import { submitInquiry } from "../submit-inquiry";
 import { smallImage } from "../site-config";
-import { packageAllowance } from "../visit-plan";
+import { dollars, mealPrepPlanPath, quoteBookedMealPrep, MIN_MEALS, MAX_MEALS, MIN_MEAL_PEOPLE, MAX_MEAL_PEOPLE } from "../pricing-core";
 
-type Package = { name: string; portions: number; price: number; note: string; featured?: boolean };
-/** Menu pricing, when the owner has it on: a visit fee plus dishes, groceries included. */
-export type MenuInfo = {
-  visitFeeCents: number;
-  extraEntreeCents: number;
-  tiers: { name: string; perPortionCents: number }[];
-  examples: { people: number; portions: number; totalCents: number }[];
-};
-const usd = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
-const peopleLabel = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+const plans = Array.from({ length: MAX_MEALS - MIN_MEALS + 1 }, (_, i) => i + MIN_MEALS)
+  .flatMap((meals) => Array.from({ length: MAX_MEAL_PEOPLE - MIN_MEAL_PEOPLE + 1 }, (_, i) =>
+    quoteBookedMealPrep(meals, i + MIN_MEAL_PEOPLE)!));
 
 // The look of a finished week: sample photos in the style Casey packs, shown for mood.
 // They are not tied to a recipe, so they don't have to match one ingredient for ingredient.
@@ -49,8 +42,8 @@ function CheckIcon() {
   );
 }
 
-export default function Home({ packages, pantryKit = 0, menuInfo }: { packages: Package[]; pantryKit?: number; menuInfo?: MenuInfo }) {
-  const [selected, setSelected] = useState(menuInfo ? peopleLabel(2) : (packages.find((p) => p.featured) ?? packages[0]).name);
+export default function Home() {
+  const [selected, setSelected] = useState(plans[0].packageName);
   const [submitted, setSubmitted] = useState(false);
   const [sending, setSending] = useState(false);
   const [formError, setFormError] = useState("");
@@ -86,7 +79,7 @@ export default function Home({ packages, pantryKit = 0, menuInfo }: { packages: 
       if (result.field) (form.elements.namedItem(result.field) as HTMLElement | null)?.focus();
     }
   }
-  const current = packages.find((item) => item.name === selected) ?? packages[0];
+  const current = plans.find((plan) => plan.packageName === selected) ?? plans[0];
 
   return (
     <main>
@@ -144,7 +137,7 @@ export default function Home({ packages, pantryKit = 0, menuInfo }: { packages: 
 
       <section className="promise-band" aria-label="Service highlights">
         <span>
-          <CheckIcon /> {menuInfo ? "Groceries included in your price" : "Groceries at actual cost"}
+          <CheckIcon /> Groceries at actual cost
         </span>
         <span>
           <CheckIcon /> Meals tailored to your household
@@ -324,113 +317,22 @@ export default function Home({ packages, pantryKit = 0, menuInfo }: { packages: 
         </div>
       </section>
 
-      {menuInfo ? (
-        <section className="pricing section" id="pricing">
-          <div className="section-intro compact">
-            <p className="eyebrow">
-              <span /> Simple pricing
-            </p>
-            <h2>A visit fee, plus the dishes you choose.</h2>
-            <p>
-              The visit fee covers shopping, cooking, portioning, labeling, cleanup and travel. Each dish is priced per portion, and the groceries
-              are included. Pick your dishes and you see one total before you book. No surprise grocery bill afterward.
-            </p>
-          </div>
-          <div className="package-grid">
-            <div className="package-card">
-              <small>Visit fee</small>
-              <strong>{usd(menuInfo.visitFeeCents)}</strong>
-              <p>Per visit, with 3 entrées.{menuInfo.extraEntreeCents ? ` Add ${usd(menuInfo.extraEntreeCents)} for each extra entrée, up to 5.` : ""}</p>
-            </div>
-            {menuInfo.tiers.map((tier) => (
-              <div className="package-card" key={tier.name}>
-                <small>{tier.name} dishes</small>
-                <strong>
-                  {usd(tier.perPortionCents)} <em>per portion</em>
-                </strong>
-                <p>Each dish makes 2 portions per person.</p>
-              </div>
-            ))}
-          </div>
-          <div className="package-grid">
-            {menuInfo.examples.map((example) => (
-              <div className="package-card" key={example.people}>
-                <small>{peopleLabel(example.people)}</small>
-                <strong>
-                  From {usd(example.totalCents)}
-                </strong>
-                <p>{example.portions} portions across 3 {menuInfo.tiers[0]?.name.toLowerCase()} entrées. Premium dishes and a dessert cost a little more.</p>
-              </div>
-            ))}
-          </div>
-          <div className="selection-bar">
-            <span>
-              <small>How it works</small>
-              <strong>Choose dishes, see your total, then book.</strong>
-              <small>Groceries and a pantry kit are included in the price.</small>
-            </span>
-            <a href="/start">
-              See my price <span>→</span>
-            </a>
-          </div>
-        </section>
-      ) : (
       <section className="pricing section" id="pricing">
         <div className="section-intro compact">
-          <p className="eyebrow">
-            <span /> Simple service pricing
-          </p>
-          <h2>Choose the right amount for your week.</h2>
-          <p>
-            Service includes planning, cooking, portioning, labeling, and
-            cleanup{pantryKit ? `, and a $${pantryKit} pantry kit so your chef brings the spices, oil, salt and pepper` : ""}. Groceries are charged separately at actual cost. Portions
-            are split across your entrées, and each visit fits one big-project
-            dish so your chef is in and out in about three hours.
-          </p>
-        </div>
-        <div className="package-grid">
-          {packages.map((item) => (
-            <button
-              key={item.name}
-              className={`package-card ${selected === item.name ? "selected" : ""} ${item.featured ? "featured" : ""}`}
-              onClick={() => setSelected(item.name)}
-            >
-              {item.featured ? (
-                <span className="popular">Most popular</span>
-              ) : null}
-              <span className="radio">
-                {selected === item.name ? <i /> : null}
-              </span>
-              <small>{item.name}</small>
-              <strong>
-                {item.portions} <em>portions</em>
-              </strong>
-              <span className="price">
-                <b>${item.price}</b> / visit
-              </span>
-              <p className="package-dishes">{packageAllowance(item.portions)}</p>
-              <p>{item.note}</p>
-            </button>
-          ))}
+          <p className="eyebrow"><span /> Simple service pricing</p>
+          <h2>Meals for your household, from {dollars(plans[0].totalCents)}.</h2>
+          <p>Two meals for two people are $200. Add $50 per additional meal and $10 per extra person per meal. Each meal serves everyone one portion. Groceries are separate, billed at actual cost.</p>
         </div>
         <div className="selection-bar">
-          <span>
-            <small>Your selection</small>
-            <strong>
-              {current.name} · {current.portions} portions
-            </strong>
-            <small>{packageAllowance(current.portions)}</small>
-          </span>
-          <span className="selection-price">
-            <strong>${current.price}</strong>
-            <small>+ groceries</small>
-          </span>
-          <a href="#booking">
-            Start with {current.name} <span>→</span>
-          </a>
+          <label>Meals and people
+            <select value={selected} onChange={(e) => setSelected(e.target.value)}>
+              {plans.map((plan) => <option key={plan.packageName}>{plan.packageName}</option>)}
+            </select>
+          </label>
+          <span className="selection-price"><strong>{dollars(current.totalCents)}</strong><small>Service only · plus groceries</small></span>
+          <a href={mealPrepPlanPath(current.meals, current.people)}>Choose your meals →</a>
         </div>
       </section>
-      )}
 
       <section className="care section" id="care">
         <div className="care-card">
@@ -586,15 +488,13 @@ export default function Home({ packages, pantryKit = 0, menuInfo }: { packages: 
                 />
               </label>
               <label>
-                {menuInfo ? "How many people?" : "Preferred package"}
+                Meals and people
                 <select
                   name="packageName"
                   value={selected}
                   onChange={(e) => setSelected(e.target.value)}
                 >
-                  {menuInfo
-                    ? [1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n}>{peopleLabel(n)}</option>)
-                    : packages.map((item) => <option key={item.name}>{item.name}</option>)}
+                  {plans.map((plan) => <option key={plan.packageName}>{plan.packageName}</option>)}
                 </select>
               </label>
               <div
