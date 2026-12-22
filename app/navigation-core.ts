@@ -18,3 +18,7 @@ export function needsChefCoverage(event: { chefEmail: string; status: string }) 
 export function isOverviewRequestWaiting(status: string, hasConfirmedVisit: boolean): boolean {
   return !hasConfirmedVisit && !["completed", "declined", "cancelled", "closed"].includes(status);
 }
+
+export function hasWaitedDay(updatedAt: string, now: number): boolean {
+  return now - Date.parse(updatedAt) >= 86400000;
+}

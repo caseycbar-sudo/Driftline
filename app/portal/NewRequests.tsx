@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { hasWaitedDay } from "../navigation-core";
 
 type Window = { date: string; from: string; to: string };
 type Card = {
@@ -39,6 +40,7 @@ export default function NewRequests() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [oldOnly, setOldOnly] = useState(false);
+  const [now, setNow] = useState(0);
   const [tick, setTick] = useState(0);
   const load = useCallback(() => setTick((t) => t + 1), []);
   useEffect(() => {
@@ -47,6 +49,7 @@ export default function NewRequests() {
       .then((response) => (response.ok ? (response.json() as Promise<{ requests: Card[]; awaitingChef: Waiting[] }>) : Promise.reject(new Error("load"))))
       .then((data) => {
         if (!live) return;
+        setNow(Date.now());
         setCards(data.requests);
         setWaiting(data.awaitingChef);
         setError("");
@@ -56,11 +59,15 @@ export default function NewRequests() {
       live = false;
     };
   }, [tick]);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   const term = search.trim().toLowerCase();
   const matchingCards = cards.filter(card =>
     (status === "all" || card.status === status) &&
-    (!oldOnly || Date.now() - Date.parse(card.updatedAt) >= 86400000) &&
+    (!oldOnly || hasWaitedDay(card.updatedAt, now)) &&
     [card.customer.name, card.customer.email, card.customer.phone, card.city, card.packageName].join(" ").toLowerCase().includes(term)
   );
   const matchingWaiting = waiting.filter(visit =>
@@ -85,7 +92,7 @@ export default function NewRequests() {
       </div>
       <p role="status">{matchingCards.length} owner requests · {matchingWaiting.length} chef assignments</p>
       {matchingCards.map((card) => (
-        <RequestCard key={card.id + ":" + card.updatedAt} card={card} open={open === card.id} toggle={() => setOpen(open === card.id ? 0 : card.id)} done={load} />
+        <RequestCard key={card.id + ":" + card.updatedAt} card={card} now={now} open={open === card.id} toggle={() => setOpen(open === card.id ? 0 : card.id)} done={load} />
       ))}
       {matchingWaiting.length ? (
         <div className="request-waiting">
@@ -99,7 +106,7 @@ export default function NewRequests() {
   );
 }
 
-function RequestCard({ card, open, toggle, done }: { card: Card; open: boolean; toggle: () => void; done: () => void }) {
+function RequestCard({ card, now, open, toggle, done }: { card: Card; now: number; open: boolean; toggle: () => void; done: () => void }) {
   const [pick, setPick] = useState<{ date: string; start: string; end: string } | null>(null),
     [chefs, setChefs] = useState<ChefChoice[]>([]),
     [chef, setChef] = useState(""),
@@ -141,7 +148,7 @@ function RequestCard({ card, open, toggle, done }: { card: Card; open: boolean; 
     <article className={`request-card ${open ? "open" : ""}`}>
       <button className="request-summary" onClick={toggle} aria-expanded={open}>
         <span>
-          <strong>{c.name}</strong><small>Received {new Date(card.createdAt).toLocaleDateString("en-US")}{Date.now() - Date.parse(card.updatedAt) >= 86400000 ? " · Waiting over 24 hours" : ""}</small>
+          <strong>{c.name}</strong><small>Received {new Date(card.createdAt).toLocaleDateString("en-US")}{hasWaitedDay(card.updatedAt, now) ? " · Waiting over 24 hours" : ""}</small>
           {card.status === "change_requested" ? <b className="request-tag">Change request</b> : null}
         </span>
         <span>

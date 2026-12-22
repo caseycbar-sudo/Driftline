@@ -69,10 +69,9 @@ export default function BillingPanel({ groceriesIncluded = false }: { groceriesI
   const cardRef = useRef<SquareCardField | null>(null);
 
   const load = useCallback(() => {
-    setLoadError(false);
     fetch("/api/billing/card", { cache: "no-store" })
       .then((r) => { if (!r.ok) throw new Error("load"); return r.json(); })
-      .then((b: Billing) => setBilling(b))
+      .then((b: Billing) => { setLoadError(false); setBilling(b); })
       .catch(() => setLoadError(true));
   }, []);
   useEffect(load, [load]);
@@ -143,7 +142,7 @@ export default function BillingPanel({ groceriesIncluded = false }: { groceriesI
     router.refresh();
   }
 
-  if (!billing) return <section id="billing" className="billing-panel" role="status">{loadError ? <>Payment details could not load. <button type="button" onClick={load}>Retry</button></> : "Loading payment details…"}</section>;
+  if (!billing) return <section id="billing" className="billing-panel" role="status">{loadError ? <>Payment details could not load. <button type="button" onClick={() => { setLoadError(false); load(); }}>Retry</button></> : "Loading payment details…"}</section>;
   const open = billing.payments.filter((p) => ["link_sent", "failed", "pending", "review", "processing", "unknown"].includes(p.status));
 
   return (

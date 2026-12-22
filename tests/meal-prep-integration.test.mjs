@@ -11,8 +11,8 @@ import { DEFAULT_PRICING } from "../app/pricing-core.ts";
 function loadModule(file, mocks, cache = new Map()) {
   const path = resolve(file);
   if (cache.has(path)) return cache.get(path);
-  const module = { exports: {} };
-  cache.set(path, module.exports);
+  const loadedModule = { exports: {} };
+  cache.set(path, loadedModule.exports);
   const source = ts.transpileModule(readFileSync(path, "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
@@ -25,8 +25,8 @@ function loadModule(file, mocks, cache = new Map()) {
     if (key in mocks) return mocks[key];
     if (!specifier.startsWith(".")) throw new Error("Unexpected dependency " + specifier);
     return loadModule(target, mocks, cache);
-  }, module, module.exports);
-  return module.exports;
+  }, loadedModule, loadedModule.exports);
+  return loadedModule.exports;
 }
 
 const recipes = ["A", "B", "C", "D", "E", "Cake"].map((title, i) => ({

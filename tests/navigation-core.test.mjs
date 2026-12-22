@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sessionDisplayStatus, isOverviewRequestWaiting, isOldUnresolved, needsChefCoverage } from "../app/navigation-core.ts";
+import { sessionDisplayStatus, hasWaitedDay, isOverviewRequestWaiting, isOldUnresolved, needsChefCoverage } from "../app/navigation-core.ts";
 import { quoteBookedMealPrep, bookedMealPrepFromName, mealPrepPlanPath, MIN_MEALS, MAX_MEALS, MIN_MEAL_PEOPLE, MAX_MEAL_PEOPLE } from "../app/pricing-core.ts";
 import { readFileSync } from "node:fs";
 
@@ -56,4 +56,14 @@ test("request pane header wins over shared card header styles", () => {
   assert.match(css, /\.p-card\.pc-lead-list\s*>\s*header\s*\{[^}]*display:\s*grid/);
   assert.match(css, /\.p-card\.pc-lead-list\s+\.request-filters\s+label:first-child\s*\{[^}]*flex-basis:\s*100%/);
   assert.match(css, /\.p-card\.pc-lead-list\s+\.request-filters\s+input[^}]*border:\s*1px solid/);
+});
+
+test("owner wait flag starts at 24 hours", () => {
+  const now = Date.parse("2026-12-22T00:00:00Z");
+  assert.equal(hasWaitedDay(new Date(now - 86400000).toISOString(), now), true);
+  assert.equal(hasWaitedDay(new Date(now - 86399999).toISOString(), now), false);
+  assert.equal(hasWaitedDay("invalid", now), false);
+  const source = readFileSync(new URL("../app/portal/NewRequests.tsx", import.meta.url), "utf8");
+  assert.equal(source.split("hasWaitedDay(card.updatedAt, now)").length - 1, 2);
+  assert.ok(source.includes("setNow(Date.now())"));
 });
