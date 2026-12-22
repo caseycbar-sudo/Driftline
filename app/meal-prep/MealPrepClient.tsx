@@ -43,7 +43,8 @@ function CheckIcon() {
 }
 
 export default function Home() {
-  const [selected, setSelected] = useState(plans[0].packageName);
+  const [mealCount, setMealCount] = useState(MIN_MEALS);
+  const [peopleCount, setPeopleCount] = useState(MIN_MEAL_PEOPLE);
   const [submitted, setSubmitted] = useState(false);
   const [sending, setSending] = useState(false);
   const [formError, setFormError] = useState("");
@@ -79,7 +80,17 @@ export default function Home() {
       if (result.field) (form.elements.namedItem(result.field) as HTMLElement | null)?.focus();
     }
   }
-  const current = plans.find((plan) => plan.packageName === selected) ?? plans[0];
+  const current = quoteBookedMealPrep(mealCount, peopleCount)!;
+  const controls = (
+    <div className="meal-choice-controls">
+      <label>Meals<select value={mealCount} onChange={e => setMealCount(Number(e.target.value))}>
+        {Array.from({ length: MAX_MEALS - MIN_MEALS + 1 }, (_, i) => i + MIN_MEALS).map(n => <option key={n}>{n}</option>)}
+      </select></label>
+      <label>People per meal<select value={peopleCount} onChange={e => setPeopleCount(Number(e.target.value))}>
+        {Array.from({ length: MAX_MEAL_PEOPLE - MIN_MEAL_PEOPLE + 1 }, (_, i) => i + MIN_MEAL_PEOPLE).map(n => <option key={n}>{n}</option>)}
+      </select></label>
+    </div>
+  );
 
   return (
     <main>
@@ -324,12 +335,8 @@ export default function Home() {
           <p>Two meals for two people are $200. Add $50 per additional meal and $10 per extra person per meal. Each meal serves everyone one portion. Groceries are separate, billed at actual cost.</p>
         </div>
         <div className="selection-bar">
-          <label>Meals and people
-            <select value={selected} onChange={(e) => setSelected(e.target.value)}>
-              {plans.map((plan) => <option key={plan.packageName}>{plan.packageName}</option>)}
-            </select>
-          </label>
-          <span className="selection-price"><strong>{dollars(current.totalCents)}</strong><small>Service only · plus groceries</small></span>
+          {controls}
+          <span className="selection-price" aria-live="polite"><strong>{dollars(current.totalCents)}</strong><small>Service only · plus groceries</small></span>
           <a href={mealPrepPlanPath(current.meals, current.people)}>Choose your meals →</a>
         </div>
       </section>
@@ -487,16 +494,9 @@ export default function Home() {
                   placeholder="(503) 555-0123"
                 />
               </label>
-              <label>
-                Meals and people
-                <select
-                  name="packageName"
-                  value={selected}
-                  onChange={(e) => setSelected(e.target.value)}
-                >
-                  {plans.map((plan) => <option key={plan.packageName}>{plan.packageName}</option>)}
-                </select>
-              </label>
+              {controls}
+              <input type="hidden" name="packageName" value={current.packageName} />
+              <p aria-live="polite">{dollars(current.totalCents)} service plus groceries</p>
               <div
                 aria-hidden="true"
                 style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}

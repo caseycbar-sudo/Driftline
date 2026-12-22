@@ -40,7 +40,8 @@ const money = (cents: number) =>
   );
 const clock = (stamp: string) =>
   stamp
-    ? new Date(stamp).toLocaleTimeString([], {
+    ? new Date(stamp).toLocaleString([], {
+        year: "numeric", month: "short", day: "numeric", timeZone: "America/Los_Angeles",
         hour: "numeric",
         minute: "2-digit",
       })

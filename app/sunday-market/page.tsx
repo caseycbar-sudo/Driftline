@@ -26,6 +26,7 @@ export default function SundayMarketPage() {
             <em>12th Street.</em>
           </h1>
           <MarketTodayNotice />
+          <p><a href="#hours">Market hours &amp; location</a> · <a href="/contact">Contact</a></p>
           <p className="dp-lede">
             Our award-winning clam chowder, made fresh and served hot every
             Sunday at the Astoria Sunday Market. Come say hi, grab a bowl, and
@@ -47,7 +48,7 @@ export default function SundayMarketPage() {
         </figure>
       </section>
 
-      <section className="dp-section">
+      <section className="dp-section" id="hours">
         <div className="dp-market-grid">
           <div>
             <h2>

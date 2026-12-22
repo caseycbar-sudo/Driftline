@@ -36,6 +36,9 @@ export default function NewRequests() {
     [waiting, setWaiting] = useState<Waiting[]>([]),
     [error, setError] = useState(""),
     [open, setOpen] = useState(0);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [oldOnly, setOldOnly] = useState(false);
   const [tick, setTick] = useState(0);
   const load = useCallback(() => setTick((t) => t + 1), []);
   useEffect(() => {
@@ -54,6 +57,16 @@ export default function NewRequests() {
     };
   }, [tick]);
 
+  const term = search.trim().toLowerCase();
+  const matchingCards = cards.filter(card =>
+    (status === "all" || card.status === status) &&
+    (!oldOnly || Date.now() - Date.parse(card.updatedAt) >= 86400000) &&
+    [card.customer.name, card.customer.email, card.customer.phone, card.city, card.packageName].join(" ").toLowerCase().includes(term)
+  );
+  const matchingWaiting = waiting.filter(visit =>
+    (status === "all" || status === "awaiting_chef") &&
+    [visit.household, visit.chef, visit.chefEmail].join(" ").toLowerCase().includes(term)
+  );
   return (
     <section className="request-inbox" aria-label="New requests">
       <header>
@@ -65,13 +78,19 @@ export default function NewRequests() {
         </div>
       </header>
       {error ? <p className="dispatch-error">{error}</p> : null}
-      {cards.map((card) => (
+      <div className="request-filters">
+        <label>Search requests<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>
+        <label>Status<select value={status} onChange={e => setStatus(e.target.value)}><option value="all">All open work</option><option value="requested">New requests</option><option value="change_requested">Change requests</option><option value="awaiting_chef">Waiting on chef</option></select></label>
+        <label><input type="checkbox" checked={oldOnly} onChange={e => setOldOnly(e.target.checked)} /> Owner requests waiting at least 24 hours</label>
+      </div>
+      <p role="status">{matchingCards.length} owner requests · {matchingWaiting.length} chef assignments</p>
+      {matchingCards.map((card) => (
         <RequestCard key={card.id + ":" + card.updatedAt} card={card} open={open === card.id} toggle={() => setOpen(open === card.id ? 0 : card.id)} done={load} />
       ))}
-      {waiting.length ? (
+      {matchingWaiting.length ? (
         <div className="request-waiting">
           <small>WAITING ON A CHEF</small>
-          {waiting.map((visit) => (
+          {matchingWaiting.map((visit) => (
             <WaitingRow key={visit.id} visit={visit} done={load} />
           ))}
         </div>
@@ -122,7 +141,7 @@ function RequestCard({ card, open, toggle, done }: { card: Card; open: boolean; 
     <article className={`request-card ${open ? "open" : ""}`}>
       <button className="request-summary" onClick={toggle} aria-expanded={open}>
         <span>
-          <strong>{c.name}</strong>
+          <strong>{c.name}</strong><small>Received {new Date(card.createdAt).toLocaleDateString("en-US")}{Date.now() - Date.parse(card.updatedAt) >= 86400000 ? " · Waiting over 24 hours" : ""}</small>
           {card.status === "change_requested" ? <b className="request-tag">Change request</b> : null}
         </span>
         <span>
@@ -189,7 +208,7 @@ function RequestCard({ card, open, toggle, done }: { card: Card; open: boolean; 
                   ))}
                 </div>
               ) : (
-                <p>No active chefs yet. Add one under People.</p>
+                <p>No active chefs yet. Add one under Staff.</p>
               )}
               <button
                 className="primary-action"

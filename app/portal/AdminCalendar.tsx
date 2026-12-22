@@ -1,6 +1,7 @@
 "use client";
+import { needsChefCoverage } from "../navigation-core";
 import { validateMealPrepVisit } from "../meal-prep-visit";
-import { bookedMealPrepFromName, quoteBookedMealPrep } from "../pricing-core";
+import { bookedMealPrepFromName, quoteBookedMealPrep, MIN_MEALS, MAX_MEALS, MIN_MEAL_PEOPLE, MAX_MEAL_PEOPLE, dollars } from "../pricing-core";
 import { effortOf, formatMinutes, planVisit } from "../visit-plan";
 import { buildGroceryList } from "./grocery-list";
 import FredMeyerOrder from "./FredMeyerOrder";
@@ -114,6 +115,7 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
     [formError, setFormError] = useState(""),
     [warning, setWarning] = useState(""),
     [pricePackages, setPricePackages] = useState<PricePackage[]>([]);
+  const selectedPackage = editing ? bookedMealPrepFromName(editing.packageName) : null;
   const activeChefs = staffChefs.filter(
     (staff) => staff.role === "chef" && staff.status === "active",
   );
@@ -426,12 +428,12 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
           <div>
             <small>THIS MONTH</small>
             <strong>{events.length}</strong>
-            <span>scheduled visits</span>
+            <span>calendar visits (all statuses)</span>
           </div>
           <div>
             <small>UNASSIGNED</small>
             <strong>
-              {events.filter((event) => !event.chefEmail && event.status !== "cancelled").length}
+              {events.filter(needsChefCoverage).length}
             </strong>
             <span>need chef coverage</span>
           </div>
@@ -736,21 +738,23 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
                 </select>
               </label>
               {editing.serviceType === "meal_prep" ? (
-                <label>
-                  Meals and people
-                  <select
-                    value={editing.packageName}
-                    onChange={(e) => update("packageName", e.target.value)}
-                  >
-                    <option value="">Choose meals and people…</option>
-                    {Array.from({ length: 4 }, (_, m) => Array.from({ length: 7 }, (_, p) => quoteBookedMealPrep(m + 2, p + 2)!)).flat().map(q => (
-                      <option key={q.packageName} value={q.packageName}>{q.packageName} · ${q.totalCents / 100}</option>
-                    ))}
-                    {editing.packageName && !bookedMealPrepFromName(editing.packageName) ? (
-                      <option value={editing.packageName} disabled>{editing.packageName} (legacy)</option>
-                    ) : null}
-                  </select>
-                </label>
+                <div className="calendar-meal-choices">
+                  <div className="meal-choice-controls">
+                    <label>Meals
+                      <select value={selectedPackage?.meals ?? ""} onChange={e => update("packageName", e.target.value ? quoteBookedMealPrep(Number(e.target.value), selectedPackage?.people ?? MIN_MEAL_PEOPLE)!.packageName : "")}>
+                        <option value="">Choose meals</option>
+                        {Array.from({ length: MAX_MEALS - MIN_MEALS + 1 }, (_, i) => i + MIN_MEALS).map(n => <option key={n}>{n}</option>)}
+                      </select>
+                    </label>
+                    <label>People per meal
+                      <select value={selectedPackage?.people ?? ""} onChange={e => update("packageName", e.target.value ? quoteBookedMealPrep(selectedPackage?.meals ?? MIN_MEALS, Number(e.target.value))!.packageName : "")}>
+                        <option value="">Choose people</option>
+                        {Array.from({ length: MAX_MEAL_PEOPLE - MIN_MEAL_PEOPLE + 1 }, (_, i) => i + MIN_MEAL_PEOPLE).map(n => <option key={n}>{n}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                  <p aria-live="polite">{selectedPackage ? `${dollars(selectedPackage.totalCents)} service plus groceries` : editing.packageName ? `Historical package: ${editing.packageName}` : "Choose meal and people counts."}</p>
+                </div>
               ) : (
                 <label>
                   Guests
@@ -852,7 +856,7 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
                     <option key={chef.email} value={chef.email}>{chef.fullName}</option>
                   ))}
                 </select>
-                {activeChefs.length === 0 ? <small className="chef-picker-help">No active chefs yet. <button type="button" onClick={onOpenPeople}>Add a chef in People</button></small> : null}
+                {activeChefs.length === 0 ? <small className="chef-picker-help">No active chefs yet. <button type="button" onClick={onOpenPeople}>Add a chef in Staff</button></small> : null}
               </label>
 
             </div>

@@ -144,3 +144,7 @@ button.plan-schedule{border:0;font:inherit;cursor:pointer}
   display: block;
   margin-top: 2px;
 }
+
+.session-card { color: #17323e; overflow-wrap: anywhere; }
+.session-card footer a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; background: #edf2ec; color: #17323e; border-radius: 6px; font-weight: 700; }
+.plan-modal-add { min-height: 44px; width: 100%; }

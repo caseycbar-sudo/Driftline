@@ -172,7 +172,7 @@ export default function AdminDispatch({
         {!loading && chefs.length === 0 ? (
           <aside className="dispatch-no-chefs">
             <strong>No active chefs are available for assignment.</strong>
-            <button onClick={onOpenPeople}>Add a chef in People →</button>
+            <button onClick={onOpenPeople}>Add a chef in Staff →</button>
           </aside>
         ) : null}
       </div>

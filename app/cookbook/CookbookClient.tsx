@@ -18,7 +18,7 @@ const HERO: Record<CookbookSide, { kicker: string; title: [string, string]; lede
     kicker: "WEEKLY MEAL PREP",
     title: ["What sounds good", "for your week?"],
     lede: "Pick a few dishes you'd like in your fridge. Your chef cooks them in your kitchen, portions and labels everything, and leaves the kitchen clean.",
-    choose: "Choose this dish",
+    choose: "Add to plan",
     chosen: "Chosen for my meals ✓",
     countLabel: "meals chosen",
   },
@@ -251,7 +251,8 @@ export default function CookbookClient({
             >
               <button
                 className={saved.includes(r.id) ? "save on" : "save"}
-                aria-label={saved.includes(r.id) ? "Remove" : hero.choose}
+                aria-label={`${saved.includes(r.id) ? "Remove" : hero.choose}: ${r.title}`}
+                aria-pressed={saved.includes(r.id)}
                 onClick={(e) => {
                   e.stopPropagation();
                   toggleMeal(r.id);
@@ -368,6 +369,10 @@ export default function CookbookClient({
             </button>
             <span>{factor.toFixed(2)}× batch</span>
           </div>
+                    <div className="recipe-actions">
+            <button aria-pressed={saved.includes(selected.id)} onClick={() => toggleMeal(selected.id)}>{saved.includes(selected.id) ? hero.chosen : hero.choose}</button>
+            <button onClick={() => window.print()}>Print recipe</button>
+          </div>
           <section className="book-section ingredients">
             <h3>Ingredients</h3>
             {scaledIngredients.map((x, i) => (
@@ -424,10 +429,7 @@ export default function CookbookClient({
               </div>
             ) : null}
           </section>
-          <div className="recipe-actions">
-            <button onClick={() => toggleMeal(selected.id)}>{saved.includes(selected.id) ? hero.chosen : hero.choose}</button>
-            <button onClick={() => window.print()}>Print recipe</button>
-          </div>
+
           <footer>
             <p>Driftline Provisions recipe. Always check the household&apos;s allergy notes before cooking.</p>
             <p>Food safety guidance follows USDA/FDA recommendations for cooking, cooling, storage and reheating.</p>

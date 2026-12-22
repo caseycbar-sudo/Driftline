@@ -2860,3 +2860,11 @@ td {
 
 .staff-signout{border:1px solid #c9a48f;background:#fff;color:#8a4a2f;padding:8px 14px;font-size:12px;font-weight:800;text-decoration:none;border-radius:6px;white-space:nowrap}.staff-signout:hover{background:#a95739;color:#fff;border-color:#a95739}.portal-user .staff-signout{margin-left:14px}
 .request-body button.request-cancel{justify-self:start;border:1px solid #9b2c1d;background:#fff;color:#9b2c1d;border-radius:8px;padding:8px 12px;cursor:pointer;font:inherit;font-weight:600}
+
+.staff-profile-nav { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 16px; background: #17323e; color: white; }
+.staff-profile-nav .staff-profile-close { position: static; width: auto; height: 44px; padding: 0 12px; font-size: 15px; border-radius: 6px; }
+.staff-profile-nav nav { display: flex; flex-wrap: wrap; gap: 12px; }
+.staff-profile-nav a { color: white; padding: 8px 0; }
+.staff-profile-panel [id] { scroll-margin-top: 100px; }
+.calendar-meal-choices { min-width: 0; }
+.request-inbox .request-filters input[type="checkbox"] { width: auto; min-height: auto; }

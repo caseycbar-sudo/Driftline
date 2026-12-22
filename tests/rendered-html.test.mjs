@@ -36,6 +36,8 @@ test("the built worker server-renders the public pages", async () => {
     const mealPrep = await renderPage(worker, "/meal-prep");
     assert.match(mealPrep, /A week of good meals,/);
     assert.match(mealPrep, /<section class="pricing section" id="pricing">/);
+    assert.match(mealPrep, /People per meal/);
+    assert.match(mealPrep, /<input(?=[^>]*type="hidden")(?=[^>]*name="packageName")(?=[^>]*value="2 meals for 2")[^>]*>/);
     // The availability form fields are named, so their values are actually sent.
     for (const name of ["fullName", "email", "zip", "packageName", "serviceFor"]) {
       assert.match(mealPrep, new RegExp(`name="${name}"`), `meal prep form is missing ${name}`);

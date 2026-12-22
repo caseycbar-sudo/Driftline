@@ -61,6 +61,7 @@ function loadScript(src: string) {
 export default function BillingPanel({ groceriesIncluded = false }: { groceriesIncluded?: boolean }) {
   const router = useRouter();
   const [billing, setBilling] = useState<Billing | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [adding, setAdding] = useState(false);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -68,10 +69,11 @@ export default function BillingPanel({ groceriesIncluded = false }: { groceriesI
   const cardRef = useRef<SquareCardField | null>(null);
 
   const load = useCallback(() => {
+    setLoadError(false);
     fetch("/api/billing/card", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((b: Billing | null) => b && setBilling(b))
-      .catch(() => {});
+      .then((r) => { if (!r.ok) throw new Error("load"); return r.json(); })
+      .then((b: Billing) => setBilling(b))
+      .catch(() => setLoadError(true));
   }, []);
   useEffect(load, [load]);
 
@@ -141,7 +143,7 @@ export default function BillingPanel({ groceriesIncluded = false }: { groceriesI
     router.refresh();
   }
 
-  if (!billing) return null;
+  if (!billing) return <section id="billing" className="billing-panel" role="status">{loadError ? <>Payment details could not load. <button type="button" onClick={load}>Retry</button></> : "Loading payment details…"}</section>;
   const open = billing.payments.filter((p) => ["link_sent", "failed", "pending", "review", "processing", "unknown"].includes(p.status));
 
   return (
@@ -150,8 +152,7 @@ export default function BillingPanel({ groceriesIncluded = false }: { groceriesI
         <span>PAYMENTS</span>
         <h2>Card &amp; receipts</h2>
         <p>
-          For weekly meal prep, your card is charged after each visit: {groceriesIncluded ? "the price you saw when you scheduled it, with groceries included." : "the service price plus the grocery receipt."} You&apos;ll get an
-          email receipt every time.
+          {billing.configured ? "For weekly meal prep, card charges are made after completed visits:" : "Online card payments are currently unavailable. Meal prep payment details:"} {groceriesIncluded ? "the price you saw when you scheduled it, with groceries included." : "the service price plus the grocery receipt."} {billing.configured ? " You will receive an email receipt." : ""}
         </p>
       </div>
 
@@ -187,7 +188,7 @@ export default function BillingPanel({ groceriesIncluded = false }: { groceriesI
                 Expires {String(billing.card.expMonth).padStart(2, "0")}/{billing.card.expYear} · charged after each meal prep visit
               </span>
             </div>
-            <button type="button" onClick={() => setAdding(true)}>
+            <button type="button" disabled={!billing.configured} onClick={() => setAdding(true)}>
               Replace
             </button>
             <button type="button" className="link" onClick={removeCard}>
@@ -202,7 +203,7 @@ export default function BillingPanel({ groceriesIncluded = false }: { groceriesI
                 Add a card
               </button>
             ) : (
-              <small>Online card payments are coming soon.</small>
+              <small>Online card payments are currently unavailable.</small>
             )}
           </div>
         ) : null}

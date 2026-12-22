@@ -63,7 +63,7 @@ const recipes = [
 ];
 
 const chefTabs = ["Today", "Upcoming", "Recipes", "Time & Mileage", "Earnings"];
-const adminTabs = ["Dispatch", "Calendar", "Requests", "Billing", "Cookbook", "Market", "Reviews", "People"];
+const adminTabs = ["Dispatch", "Calendar", "Requests", "Billing", "Cookbook", "Market", "Reviews", "Staff"];
 
 function Icon({ children }: { children: React.ReactNode }) {
   return (
@@ -171,7 +171,7 @@ function AdminPortal({
               className={tab === item ? "active" : ""}
               onClick={() => setTab(item)}
             >
-              <Icon>{({ Market: "◎", Reviews: "★", Requests: "✉", Billing: "$", Cookbook: "❧", People: "☺" } as Record<string, string>)[item] ?? (["⌂", "♨", "□", "◎", "$", "◷", "↗"][i] || "·")}</Icon>
+              <Icon>{({ Market: "◎", Reviews: "★", Requests: "✉", Billing: "$", Cookbook: "❧", Staff: "☺" } as Record<string, string>)[item] ?? (["⌂", "♨", "□", "◎", "$", "◷", "↗"][i] || "·")}</Icon>
               {item}
               {item === "Safety" ? <b>2</b> : null}
             </button>
@@ -648,10 +648,10 @@ function Admin({
   setTab: (tab: string) => void;
 }) {
   if (tab === "Calendar")
-    return <AdminCalendar onOpenPeople={() => setTab("People")} />;
+    return <AdminCalendar onOpenPeople={() => setTab("Staff")} />;
   if (tab === "Requests")
     return <PrivateChefLeads onOpenCalendar={() => setTab("Calendar")} />;
-  if (tab === "People") return <StaffManager />;
+  if (tab === "Staff") return <StaffManager />;
   if (tab === "Billing") return <BillingManager />;
   if (tab === "Cookbook") return <CookbookManager />;
   if (tab === "Market") return <MarketControl />;
@@ -660,7 +660,7 @@ function Admin({
     return (
       <AdminDispatch
         onOpenCalendar={() => setTab("Calendar")}
-        onOpenPeople={() => setTab("People")}
+        onOpenPeople={() => setTab("Staff")}
       />
     );
   return null;

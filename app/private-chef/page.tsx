@@ -40,7 +40,7 @@ export default async function PrivateChefPage() {
         <p className="pc-kicker">PRIVATE DINING · OREGON NORTH COAST</p>
         <h1>Your evening.<br/><em>Your table.</em><br/>Nothing to clean.</h1>
         <p>Chef Casey brings a restaurant-caliber dinner into your home or vacation rental—from the first menu idea to the final spotless counter.</p>
-        <div><a className="pc-primary" href="#inquire">Start planning <span>→</span></a><a href="#experience">See the experience</a></div>
+        <div><a className="pc-primary" href="#inquire">Start planning <span>→</span></a><a href="#experience">See the experience</a><a href="#pricing">Starting prices</a><a href="/contact">Contact</a></div>
         <small>Astoria · Warrenton · Gearhart · Seaside · Cannon Beach</small>
       </div>
     </section>
@@ -68,7 +68,7 @@ export default async function PrivateChefPage() {
 
     <section className="pc-occasions"><div><p className="pc-kicker">WORTH GATHERING FOR</p><h2>Big occasion or quiet celebration.</h2><p>Private dining works beautifully for an intimate table of two, a coastal getaway, or a gathering with the people you most want time with.</p></div><ul>{occasions.map(item => <li key={item}>{item}<span>↗</span></li>)}</ul></section>
 
-    <section className="pc-price">
+    <section className="pc-price" id="pricing">
       <div><p className="pc-kicker">CLEAR STARTING PRICES</p><h2>A complete private-dining experience.</h2><p>Menu planning, shopping coordination, in-home cooking, plated service, and kitchen cleanup are included. Final proposals reflect menu ingredients, staffing, travel, rentals, and the needs of your home.</p></div>
       <div className="pc-price-card"><small>THREE-COURSE DINNER</small><strong>From <em>{dollars(privateChef.perGuestCents)}</em> per guest</strong><p>{minWord}-guest minimum · groceries included in the proposal</p>{privateChef.minGuests > 2 && privateChef.smallTableMinCents > 0 ? <><hr/><small>INTIMATE TABLES OF 2–{privateChef.minGuests - 1}</small><strong>From <em>{dollars(privateChef.smallTableMinCents)}</em></strong></> : null}<p>A minimum keeps a small-table experience fully staffed and beautifully executed.</p><a href="#inquire">Request a custom proposal →</a></div>
     </section>

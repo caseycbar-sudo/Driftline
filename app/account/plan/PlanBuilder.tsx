@@ -186,7 +186,7 @@ export default function PlanBuilder({
                       Details
                     </button>
                     <button onClick={() => toggle(d.id)} disabled={blocked(d.id)} aria-pressed={on}>
-                      {on ? "✓ Added" : addLabel(d.id, "Add")}
+                      {on ? "✓ Added" : addLabel(d.id, "Add to plan")}
                     </button>
                   </div>
                 </div>
@@ -206,6 +206,9 @@ export default function PlanBuilder({
             {opened.bigImage ? <img src={opened.bigImage} alt={opened.title} /> : null}
             <small>{opened.category}</small>
             <h2>{opened.title}</h2>
+            <button type="button" className="plan-modal-add" onClick={() => toggle(opened.id)} disabled={blocked(opened.id)} aria-pressed={items.includes(opened.id)}>
+              {items.includes(opened.id) ? "✓ Added (tap to remove)" : addLabel(opened.id, "Add to my plan")}
+            </button>
             <p>{opened.description}</p>
             <h3>What is in it</h3>
             <p className="plan-modal-list">{opened.ingredients.join(", ")}.</p>
@@ -218,9 +221,7 @@ export default function PlanBuilder({
               </>
             ) : null}
             {conflict(opened).length ? <p className="plan-clash">Heads up: contains {conflict(opened).join(", ")}, which is in your notes.</p> : null}
-            <button type="button" className="plan-modal-add" onClick={() => toggle(opened.id)} disabled={blocked(opened.id)} aria-pressed={items.includes(opened.id)}>
-              {items.includes(opened.id) ? "✓ Added (tap to remove)" : addLabel(opened.id, "Add to my plan")}
-            </button>
+
           </div>
         ) : null}
       </dialog>

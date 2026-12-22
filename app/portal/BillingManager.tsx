@@ -210,13 +210,13 @@ export default function BillingManager() {
       <header className="page-head">
         <div>
           <h1>Billing</h1>
-          <p>Meal prep is charged to the customer&apos;s saved card when the chef finishes. Dinners and events get a pay link.</p>
+          <p>Manage completed-visit billing, payment links, and historical payment records. Square connection is required for online payments.</p>
         </div>
       </header>
       <div className="page-body owner-tools billing-tools">
         {data && !data.configured ? (
           <p className="owner-message warn">
-            Square isn&apos;t connected yet, so no cards can be charged. Everything is recorded and will be ready once it&apos;s set up.
+            Square is unavailable. Card charges, payment links and Square payment checks require a connection.
           </p>
         ) : data?.environment === "sandbox" ? (
           <p className="owner-message warn">Test mode: no real money moves. Test card 4111 1111 1111 1111.</p>
@@ -268,17 +268,17 @@ export default function BillingManager() {
                     </a>
                   ) : null}
                   {p.kind === "visit_charge" && ["failed", "unknown", "pending", "processing"].includes(p.status) ? (
-                    <button disabled={busy === p.id} onClick={() => act(p, "retry")}>
+                    <button disabled={!data?.configured || busy === p.id} onClick={() => act(p, "retry")}>
                       {p.status === "pending" ? "Charge now" : "Retry"}
                     </button>
                   ) : null}
                   {p.kind === "visit_charge" && p.status === "review" ? (
-                    <button disabled={busy === p.id} onClick={() => act(p, "approve")}>
+                    <button disabled={!data?.configured || busy === p.id} onClick={() => act(p, "approve")}>
                       Approve and charge
                     </button>
                   ) : null}
                   {p.kind === "visit_charge" && ["pending", "review", "failed"].includes(p.status) ? (
-                    <button disabled={busy === p.id} onClick={() => linkInstead(p)}>
+                    <button disabled={!data?.configured || busy === p.id} onClick={() => linkInstead(p)}>
                       Send pay link instead
                     </button>
                   ) : null}
@@ -297,7 +297,7 @@ export default function BillingManager() {
                       <a href={p.linkUrl.startsWith("https://") ? p.linkUrl : undefined} target="_blank" rel="noreferrer">
                         Open link
                       </a>
-                      <button disabled={busy === p.id} onClick={() => act(p, "check")}>
+                      <button disabled={!data?.configured || busy === p.id} onClick={() => act(p, "check")}>
                         Check payment
                       </button>
                     </>
@@ -331,7 +331,7 @@ export default function BillingManager() {
                   </div>
                   <div className="billing-row-actions">
                     <button disabled={busy === -v.id} onClick={() => billVisit(v)}>
-                      Bill now
+                      {data.configured ? "Bill now" : "Record charge due"}
                     </button>
                   </div>
                 </li>
@@ -445,8 +445,8 @@ export default function BillingManager() {
         {prices ? (
           <form className="owner-card price-editor" onSubmit={savePrices}>
             <small>YOUR PRICES</small>
-            <h2 className="owner-h2">Prices on the website</h2>
-            <p className="owner-note">Changes show on the website right away and apply to new charges.</p>
+            <h2 className="owner-h2">Service pricing &amp; historical settings</h2>
+            <p className="owner-note">Current meal prep booking uses $200 for two meals for two people, $50 per additional meal and $10 per additional person per meal, plus actual groceries. Private chef settings below control website starting prices.</p>
             <MenuPriceEditor
               form={prices.menu}
               dishes={menuDishes}
@@ -592,7 +592,7 @@ function MenuPriceEditor({
     <div className="menu-price-editor">
       <h3>Legacy menu pricing settings</h3>
       <p className="owner-note">
-        Customers pick their dishes and see one total. Your visit fee pays for shopping, cooking, labeling, cleanup and travel. Each dish is priced per portion, with the groceries inside that price. The chef&apos;s grocery receipt is still saved so you can see your real food cost, but it is not added to the customer&apos;s charge.
+        Historical per-portion calculations included groceries. These settings and example totals are retained for historical pricing; new meal prep bookings use the service formula above.
       </p>
       <label className="price-featured">
         <input type="checkbox" checked={form.enabled} onChange={(e) => setMenu({ enabled: e.target.checked })} />
@@ -661,7 +661,7 @@ function MenuPriceEditor({
           </details>
         </>
       ) : null}
-      <h4>What a customer would pay (3 entrées from the first dishes in your cookbook)</h4>
+      <h4>Legacy calculation preview (3 entrées from the first dishes in your cookbook)</h4>
       <ul className="billing-list compact">
         {[1, 2, 4, 6].map((people) => {
           const q = sample(people);

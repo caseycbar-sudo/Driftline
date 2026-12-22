@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import "./PrivateChefLeads.css";
+import { isOldUnresolved } from "../navigation-core";
 
 type InquiryType = "private_chef" | "catering" | "meal_prep" | "general";
 type Lead = {
@@ -47,7 +48,7 @@ function formatDate(iso: string) {
 }
 function formatReceived(iso: string) {
   return new Date(iso).toLocaleString("en-US", {
-    month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles",
+    year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles",
   });
 }
 function summary(lead: Lead) {
@@ -60,6 +61,9 @@ export default function PrivateChefLeads({ onOpenCalendar }: { onOpenCalendar: (
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [selected, setSelected] = useState<Lead | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [ageFilter, setAgeFilter] = useState("all");
   const [filter, setFilter] = useState<"all" | InquiryType>("all");
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
 
@@ -83,8 +87,13 @@ export default function PrivateChefLeads({ onOpenCalendar }: { onOpenCalendar: (
   }
 
   const visible = useMemo(
-    () => (filter === "all" ? leads : leads.filter((lead) => lead.inquiryType === filter)),
-    [leads, filter],
+    () => leads.filter(lead =>
+      (filter === "all" || lead.inquiryType === filter) &&
+      (statusFilter === "all" || lead.status === statusFilter) &&
+      (ageFilter === "all" || isOldUnresolved(lead)) &&
+      [lead.fullName, lead.email, lead.phone, lead.location, lead.zip, lead.details, lead.occasion].join(" ").toLowerCase().includes(search.trim().toLowerCase())
+    ),
+    [leads, filter, statusFilter, ageFilter, search],
   );
   const newCount = leads.filter((lead) => lead.status === "new").length;
 
@@ -169,12 +178,16 @@ export default function PrivateChefLeads({ onOpenCalendar }: { onOpenCalendar: (
             <section className="p-card pc-lead-list">
               <header>
                 <h3>Requests · {visible.length}</h3>
-                <div className="pc-filter" role="tablist" aria-label="Filter requests">
+                <div className="request-filters">
+                  <label>Search requests<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Name, email, location…" /></label>
+                  <label>Status<select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="all">All statuses</option>{statuses.map(status => <option key={status}>{status}</option>)}</select></label>
+                  <label>Age<select value={ageFilter} onChange={e => setAgeFilter(e.target.value)}><option value="all">All ages</option><option value="old">Unresolved · 30+ days</option></select></label>
+                </div>
+                <div className="pc-filter" role="group" aria-label="Filter request type">
                   {filters.map((f) => (
                     <button
                       key={f.key}
-                      role="tab"
-                      aria-selected={filter === f.key}
+                      aria-pressed={filter === f.key}
                       className={filter === f.key ? "on" : ""}
                       onClick={() => setFilter(f.key)}
                     >
@@ -197,7 +210,7 @@ export default function PrivateChefLeads({ onOpenCalendar }: { onOpenCalendar: (
                   </span>
                   <span>
                     <b className={`status-${lead.status.replace(/\s/g, "-")}`}>{lead.status}</b>
-                    <small>{summary(lead)}</small>
+                    <small>{summary(lead)}</small><small>Received {formatReceived(lead.createdAt)}</small>{isOldUnresolved(lead) && <strong className="old-request">Unresolved · 30+ days</strong>}
                   </span>
                 </button>
               ))}

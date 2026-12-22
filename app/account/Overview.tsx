@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isOverviewRequestWaiting } from "../navigation-core";
 import { menuPeopleFromName } from "../pricing-core";
 import type { SessionRequest } from "../../db/requests";
 import type { ScheduleEvent } from "../../db/schedule";
@@ -21,6 +22,7 @@ export default function Overview({
   upcoming,
   requests,
   card,
+  cardAvailable,
   payments,
   completedVisits,
   address,
@@ -29,32 +31,27 @@ export default function Overview({
   upcoming: ScheduleEvent[];
   requests: SessionRequest[];
   card: Card;
+  cardAvailable: boolean;
   payments: Payment[];
   completedVisits: number;
   address: string;
   hasAutopay: boolean;
 }) {
   // A visit is shown to the customer once a chef has said yes (or when it was booked by hand).
-  const confirmed = upcoming.filter((v) => v.status !== "cancelled" && (v.chefResponse === "accepted" || !v.requestId));
+  const confirmed = upcoming.filter((v) => v.status !== "cancelled" && v.status !== "completed" && (v.chefResponse === "accepted" || !v.requestId));
   const next = confirmed[0] ?? null;
   const nextRequest = next ? requests.find((r) => r.scheduleEventId === next.id) ?? null : null;
-  const waiting = requests.filter((r) => !r.scheduleEventId || !confirmed.some((v) => v.id === r.scheduleEventId)).filter((r) => !["completed", "declined", "cancelled", "closed"].includes(r.status));
+  const waiting = requests.filter((r) => isOverviewRequestWaiting(r.status, Boolean(r.scheduleEventId && confirmed.some((v) => v.id === r.scheduleEventId))));
   const shown = nextRequest ?? waiting[0] ?? null;
   const lastPayment = payments[0] ?? null;
   const inside = next ? insideCancelWindow(next.serviceDate, next.startTime) : false;
 
   return (
     <section className="acct-overview" aria-label="Your account at a glance">
-      <nav className="acct-jump" aria-label="Jump to">
-        <a href="#sessions">Your visits</a>
-        <a href="#household">Your household</a>
-        <a href="#billing">Card &amp; receipts</a>
-        <a href="#visits">Visit photos</a>
-        <a href="#help">Help</a>
-      </nav>
+
       <div className="acct-grid">
         <article className="acct-card acct-next">
-          <small>{next ? "YOUR NEXT VISIT" : waiting.length ? "YOUR REQUEST" : "NO VISIT YET"}</small>
+          <small>{next ? "YOUR NEXT VISIT" : waiting.length ? "YOUR REQUEST" : "NO UPCOMING VISIT"}</small>
           {next ? (
             <>
               <h2>{prettyVisitDate(next.serviceDate)}</h2>
@@ -78,7 +75,7 @@ export default function Overview({
           ) : shown ? (
             <>
               <h2>{STATUS_LABELS[shown.status] ?? "In progress"}</h2>
-              <p className="acct-big">We confirm within a day. You will get an email as soon as a chef says yes.</p>
+              <p className="acct-big">{shown.status === "needs_new_time" ? "Choose another time from your session card." : shown.status === "change_requested" ? "Your change request is awaiting review." : "We will update you when your visit is confirmed."}</p>
             </>
           ) : (
             <>
@@ -124,8 +121,8 @@ export default function Overview({
           ) : (
             <>
               <h2>No card saved</h2>
-              <p className="acct-big">Save a card to send a request. You are only charged after a visit is completed.</p>
-              <a className="acct-action" href="#billing">Add a card →</a>
+              <p className="acct-big">{cardAvailable ? "Save a card for charges after a completed visit." : "Online card payments are currently unavailable."}</p>
+              <a className="acct-action" href="#billing">{cardAvailable ? "Add a card →" : "Payment details →"}</a>
             </>
           )}
           {lastPayment ? (
