@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import DishBackdrop from "../DishBackdrop";
 import DayPicker from "./DayPicker";
 import { BUSINESS_PHONE, CANCELLATION_POLICY, MAX_WINDOWS, MIN_LEAD_HOURS, OUTSIDE_AREA, REQUEST_RESPONSE_HOURS, SERVICE_CITIES, TIME_PRESETS } from "../../request-core";
@@ -10,6 +10,16 @@ type Win = { date: string; from: string; to: string };
 const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(cents / 100);
 const dayLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 const byDate = (a: Win, b: Win) => (a.date + a.from).localeCompare(b.date + b.from);
+
+// Keep a receipt on this history entry for reload without treating a URL as proof of submission.
+function subscribeToReceipt(onChange: () => void) {
+  window.addEventListener("popstate", onChange);
+  return () => window.removeEventListener("popstate", onChange);
+}
+function receiptSnapshot() {
+  return typeof window !== "undefined" && window.history.state?.driftlineScheduleReceipt === window.location.pathname + window.location.search;
+}
+function serverReceiptSnapshot() { return false; }
 
 export default function ScheduleForm(props: {
   recipeIds: number[];
@@ -30,6 +40,7 @@ export default function ScheduleForm(props: {
   backdrop: string[];
 }) {
   const { profile, initial } = props;
+  const restoredReceipt = useSyncExternalStore(subscribeToReceipt, receiptSnapshot, serverReceiptSnapshot);
   const [windows, setWindows] = useState<Win[]>(initial?.windows ?? []),
     [other, setOther] = useState(Boolean(initial?.address)),
     [address, setAddress] = useState(initial?.address ?? ""),
@@ -41,7 +52,8 @@ export default function ScheduleForm(props: {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [waitlisted, setWaitlisted] = useState(false),
-    [hint, setHint] = useState("");
+    [hint, setHint] = useState(""),
+    [submitted, setSubmitted] = useState(false);
   const outside = city === OUTSIDE_AREA || (Boolean(city) && !SERVICE_CITIES.some((c) => c === city));
   const set = (i: number, patch: Partial<Win>) => setWindows((w) => w.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const toggleDate = (date: string) =>
@@ -96,11 +108,30 @@ export default function ScheduleForm(props: {
       });
       const data = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(data.error || "We couldn't send that. Please try again.");
-      window.location.href = "/account?sent=1";
+      try {
+        window.history.replaceState({ ...window.history.state, driftlineScheduleReceipt: window.location.pathname + window.location.search }, "");
+      } catch {
+        // Keep the in-memory confirmation even if history is unavailable.
+      }
+      setSubmitted(true);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "We couldn't send that. Please try again.");
       setBusy(false);
     }
+  }
+
+  if (submitted || restoredReceipt) {
+    return (
+      <main className="account-page schedule-complete">
+        <section className="schedule-complete-card" aria-labelledby="schedule-complete-title">
+          <span className="schedule-complete-icon" aria-hidden="true">✓</span>
+          <h1 id="schedule-complete-title" tabIndex={-1} ref={heading => { heading?.focus(); }}>You&apos;re all set!</h1>
+          <p>We received your {props.editId ? "change request" : "scheduling request"}.</p>
+          <p>You don&apos;t need to provide any more information right now. We will update you when your {props.editId ? "requested changes are" : "visit is"} confirmed.</p>
+          <a className="schedule-complete-link" href="/account">Back to my account</a>
+        </section>
+      </main>
+    );
   }
 
   return (

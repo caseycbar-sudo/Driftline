@@ -148,3 +148,62 @@ button.plan-schedule{border:0;font:inherit;cursor:pointer}
 .session-card { color: #17323e; overflow-wrap: anywhere; }
 .session-card footer a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; background: #edf2ec; color: #17323e; border-radius: 6px; font-weight: 700; }
 .plan-modal-add { min-height: 44px; width: 100%; }
+
+/* Scheduling request completion */
+.account-page.schedule-complete {
+  display: grid;
+  place-items: center;
+  padding: clamp(24px, 6vw, 72px) 16px;
+  padding-bottom: max(64px, 6vw);
+}
+.schedule-complete-card {
+  width: min(100%, 560px);
+  padding: clamp(24px, 6vw, 56px);
+  background: #fffdf8;
+  color: #232f38;
+  border-radius: 16px;
+  box-shadow: 0 18px 48px #09263840;
+  text-align: center;
+}
+.schedule-complete-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: #dce9e3;
+  color: #1f3a34;
+  font-size: 32px;
+  font-weight: 700;
+}
+.schedule-complete-card h1 {
+  font-size: clamp(36px, 6vw, 56px);
+  margin: 24px 0 16px;
+}
+.schedule-complete-card p {
+  font-size: 18px;
+  line-height: 1.6;
+  margin: 12px 0;
+}
+.schedule-complete-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  margin-top: 20px;
+  padding: 12px 24px;
+  border-radius: 8px;
+  background: #1f3a34;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+.schedule-complete-link:hover {
+  background: #2e5149;
+}
+.schedule-complete-link:focus-visible,
+.schedule-complete-card h1:focus-visible {
+  outline: 3px solid #7a6032;
+  outline-offset: 4px;
+}
