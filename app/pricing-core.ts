@@ -168,3 +168,23 @@ export function findPackage(pricing: Pricing, name: string) {
   return pricing.mealPrep.find((p) => p.name.toLowerCase() === name.trim().toLowerCase()) ?? null;
 }
 export const lowestMealPrepCents = (p: Pricing) => Math.min(...p.mealPrep.map((x) => x.priceCents));
+
+/** Service fee only. Groceries are separate; all meals serve the same people. */
+export type MealPrepServiceQuote = {
+  meals: number;
+  people: number;
+  baseCents: number;
+  additionalMealsCents: number;
+  additionalPeopleCents: number;
+  totalCents: number;
+};
+
+export function quoteMealPrepService(meals: number, people: number): MealPrepServiceQuote | null {
+  if (!Number.isSafeInteger(meals) || meals < 2 || !Number.isSafeInteger(people) || people < 2) return null;
+  const baseCents = 20000;
+  const additionalMealsCents = (meals - 2) * 5000;
+  const additionalPeopleCents = (people - 2) * meals * 1000;
+  const totalCents = baseCents + additionalMealsCents + additionalPeopleCents;
+  if (!Number.isSafeInteger(totalCents)) return null;
+  return { meals, people, baseCents, additionalMealsCents, additionalPeopleCents, totalCents };
+}

@@ -1,0 +1,28 @@
+.service-preview { min-height: 100vh; padding: 42px 24px 64px; background: #f5f2e9; color: #213c33; font-family: system-ui, sans-serif; }
+.service-preview * { box-sizing: border-box; }
+.service-preview__shell { max-width: 1040px; margin: 0 auto; }
+.service-preview__brand { margin: 0 0 44px; font-size: 14px; font-weight: 800; letter-spacing: .14em; }
+.service-preview__brand span { font-weight: 500; color: #697a6d; }
+.service-preview__badge { display: inline-block; margin: 0 0 16px; padding: 7px 11px; border-radius: 999px; background: #e9dfc8; color: #584b32; font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+.service-preview h1 { max-width: 680px; margin: 0; font: 500 clamp(38px, 5vw, 64px)/1.04 Georgia, serif; letter-spacing: -.025em; }
+.service-preview__intro { max-width: 620px; margin: 18px 0 30px; color: #596b5d; font-size: 18px; line-height: 1.5; }
+.service-preview__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: stretch; }
+.service-preview__choices, .service-preview__quote { padding: 32px; border-radius: 18px; }
+.service-preview__choices { background: #fffdf8; border: 1px solid #dedfd4; }
+.service-preview__choices h2 { margin: 0 0 8px; font: 500 30px/1.1 Georgia, serif; }
+.service-preview__choices p { margin: 0 0 22px; color: #627267; line-height: 1.5; }
+.service-preview__choices label { display: block; margin: 18px 0 7px; font-size: 13px; font-weight: 700; }
+.service-preview__choices select { display: block; width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid #b8c3b7; border-radius: 8px; background: #fff; color: #213c33; font: inherit; }
+.service-preview__choices select:focus-visible { outline: 3px solid #bf9456; outline-offset: 2px; }
+.service-preview__choices .service-preview__hint { margin: 25px 0 0; font-size: 14px; }
+.service-preview__quote { background: #254c40; color: #fffdf6; }
+.service-preview__eyebrow { margin: 0 0 9px; color: #d4c7a5; font-size: 12px; font-weight: 700; letter-spacing: .12em; }
+.service-preview__quote h2 { margin: 0; font: 500 56px/1 Georgia, serif; }
+.service-preview__quote > p { line-height: 1.5; }
+.service-preview__quote dl { margin: 26px 0 22px; padding: 18px 0; border-top: 1px solid #688477; border-bottom: 1px solid #688477; }
+.service-preview__quote dl div { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; }
+.service-preview__quote dt, .service-preview__quote dd { margin: 0; font-size: 15px; }
+.service-preview__quote dd { font-weight: 700; }
+.service-preview__grocery { margin: 0; color: #e4dfce; font-size: 14px; }
+.service-preview__footnote { margin: 20px 0 0; color: #65766b; font-size: 13px; }
+@media (max-width: 700px) { .service-preview { padding: 28px 18px 48px; } .service-preview__brand { margin-bottom: 32px; } .service-preview__grid { grid-template-columns: 1fr; } .service-preview__choices, .service-preview__quote { padding: 24px; } }
