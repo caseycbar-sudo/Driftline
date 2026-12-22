@@ -50,3 +50,10 @@ test("overview keeps a scheduled request while the chef has not confirmed", () =
   assert.ok(page.includes("event?.status === \"completed\" ? null : request"));
   assert.ok(overview.includes("isOverviewRequestWaiting(r.status"));
 });
+
+test("request pane header wins over shared card header styles", () => {
+  const css = readFileSync(new URL("../app/portal/PrivateChefLeads.css", import.meta.url), "utf8");
+  assert.match(css, /\.p-card\.pc-lead-list\s*>\s*header\s*\{[^}]*display:\s*grid/);
+  assert.match(css, /\.p-card\.pc-lead-list\s+\.request-filters\s+label:first-child\s*\{[^}]*flex-basis:\s*100%/);
+  assert.match(css, /\.p-card\.pc-lead-list\s+\.request-filters\s+input[^}]*border:\s*1px solid/);
+});

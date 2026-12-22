@@ -153,7 +153,7 @@
 .pc-lead-list b { font-size: 11px; letter-spacing: 0.04em; }
 .pc-lead-list b.status-booked { color: #2f6b4f; }
 .pc-lead-list b.status-declined { color: #7d858a; }
-.pc-lead-list > header { display: grid; gap: 10px; }
+.p-card.pc-lead-list > header { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 10px; }
 .pc-filter { display: flex; flex-wrap: wrap; gap: 6px; }
 .pc-filter button {
   border: 1px solid #d5d9d4;
@@ -174,3 +174,9 @@
 .request-filters label { display: grid; flex: 1 1 130px; gap: 4px; min-width: 0; }
 .request-filters input, .request-filters select { width: 100%; min-height: 44px; }
 .old-request { color: #85431e; font-size: 12px; }
+
+/* Keep request controls usable within the list pane. */
+.p-card.pc-lead-list .request-filters label { flex: 1 1 120px; font-size: 14px; }
+.p-card.pc-lead-list .request-filters label:first-child { flex-basis: 100%; }
+.p-card.pc-lead-list .request-filters input, .p-card.pc-lead-list .request-filters select { border: 1px solid #d5d9d4; border-radius: 4px; padding: 8px 10px; background: #fff; color: #18313d; font-size: 14px; }
+.p-card.pc-lead-list .pc-filter button { min-height: 36px; font-size: 14px; padding: 6px 10px; }
