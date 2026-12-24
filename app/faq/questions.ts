@@ -27,7 +27,7 @@ export const QUESTION_GROUPS: QuestionGroup[] = [
       },
       {
         q: "Can you cook in a vacation rental?",
-        a: "Yes. We cook in vacation rentals along the coast. Send the address and any check-in or access details when you book.",
+        a: "Our personal-chef service is in your home kitchen for you and your invited, non-paying guests. Tell us about the rental and access arrangements first; we'll confirm whether the location and service are eligible before accepting a booking.",
       },
       {
         q: "Can you handle allergies and dietary needs?",
@@ -90,16 +90,16 @@ export const QUESTION_GROUPS: QuestionGroup[] = [
   },
   {
     id: "catering",
-    title: "Catering",
+    title: "Private Events",
     questions: [
       {
-        q: "How big an event can you cater?",
-        a: "We focus on small-scale events: rehearsal dinners, celebrations, company gatherings and vacation groups of 10 or more.",
+        q: "How many guests can you cook for at an event?",
+        a: "We focus on private in-home gatherings for you and your invited, non-paying guests. Ask about your headcount and location; vacation rentals, company gatherings and other venues require eligibility confirmation before we accept a booking.",
         link: { href: "/catering", label: "Plan an event" },
       },
       {
-        q: "Family style, plated or buffet?",
-        a: "Any of the three. We'll help you pick what fits your crowd and your space when we design the menu together.",
+        q: "Family style or plated?",
+        a: "We'll help you choose a service style suited to your home and invited guests when we design the menu together.",
       },
     ],
   },

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 /** Public contact details shown on the site. */
 export const CONTACT_EMAIL = "driftlineprovisions@gmail.com";
+export const SOCIAL_IMAGE = {url:"/gallery/scallops.webp",width:1400,height:1050,alt:"Chef Casey Barella’s plated seared sea scallops with beurre blanc"};
 
 /** The one public address Google should treat as the site (driftlineprovisions.com forwards here). */
 export const SITE_ORIGIN = "https://www.driftlineprovisions.com";
@@ -26,8 +27,8 @@ export function pageMetadata(path: string, title: string, description: string): 
     title,
     description,
     alternates: { canonical: path },
-    openGraph: { title, description, url: path, siteName: "Driftline Provisions", type: "website", images: ["/og.jpg"] },
-    twitter: { card: "summary_large_image", title, description, images: ["/og.jpg"] },
+    openGraph: { title, description, url: path, siteName: "Driftline Provisions", type: "website", images: [SOCIAL_IMAGE] },
+    twitter: { card: "summary_large_image", title, description, images: [SOCIAL_IMAGE] },
   };
 }
 

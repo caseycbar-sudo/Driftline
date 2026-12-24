@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { MARKET_LABELS, type PublicMarketStatus } from "./market-core";
 
+const publicEventCopy=(s:string)=>s.replace(/\bcatering\b/gi, 'private events');
+
 function useMarketStatus() {
   const [status, setStatus] = useState<PublicMarketStatus | null>(null);
   useEffect(() => {
@@ -28,7 +30,7 @@ export function MarketHeroLink() {
       <span className="dp-dot" aria-hidden="true" />
       <span aria-live="polite">
         <strong>{label ? label.title : "Award-winning clam chowder"}</strong>
-        {label ? live?.note || label.detail : "Sundays at the Astoria Sunday Market"} →
+        {label ? publicEventCopy(live?.note || label.detail) : "Sundays at the Astoria Sunday Market"} →
       </span>
     </a>
   );
@@ -44,7 +46,7 @@ export function MarketTodayNotice() {
       <span className="dp-dot" aria-hidden="true" />
       <div>
         <strong>{label.title}</strong>
-        <span>{live.note || label.detail}</span>
+        <span>{publicEventCopy(live.note || label.detail)}</span>
       </div>
     </div>
   );

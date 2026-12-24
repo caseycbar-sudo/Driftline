@@ -94,14 +94,14 @@ function customerHtml(q: CleanInquiry) {
     q.inquiryType === "general"
       ? ({
           "Private chef dinner": "a private chef dinner",
-          Catering: "catering",
+          Catering: "a private event",
           "Weekly meal prep": "weekly meal prep",
           "Sunday Market": "the Sunday Market",
         } as Record<string, string>)[q.occasion] ?? "Driftline Provisions"
       : q.inquiryType === "meal_prep"
       ? "weekly meal prep"
       : q.inquiryType === "catering"
-        ? `catering on ${formatDate(q.preferredDate)}`
+        ? `a private event on ${formatDate(q.preferredDate)}`
         : `a private dinner on ${formatDate(q.preferredDate)}`;
   return `<div style="font-family:Arial,sans-serif;font-size:15px;max-width:560px;color:#16232f">
 <p>Hi ${first},</p>

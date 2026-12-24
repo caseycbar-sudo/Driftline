@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import SiteHeader from "../SiteHeader";
 import SiteFooter from "../SiteFooter";
 import "../home.css";
+import "../coast-edition.css";
 import { pageMetadata, smallImage } from "../site-config";
 
 export const metadata: Metadata = pageMetadata(
   "/our-story",
   "Our Story · Chef Casey Barella · Driftline Provisions",
-  "Chef Casey Barella: Pacific Northwest born, fine dining trained, founder of the award-winning Chowder Stop in Long Beach, Washington, and now cooking at your table through Driftline Provisions.",
+  "Chef Casey Barella: Fine dining trained, founder of the award-winning Chowder Stop in Long Beach, Washington, and now cooking at your table through Driftline Provisions.",
 );
 
 const gallery = [
@@ -19,7 +20,7 @@ const gallery = [
 
 export default function OurStoryPage() {
   return (
-    <main className="dp">
+    <main className="dp story-edition coast-edition">
       <SiteHeader current="/our-story" />
 
       <section className="dp-hero dp-hero-short">
@@ -32,7 +33,7 @@ export default function OurStoryPage() {
             <em>Cooking for the coast.</em>
           </h1>
           <p className="dp-lede">
-            Pacific Northwest born, fine dining trained, and the chef behind
+            Fine dining trained, and the chef behind
             Astoria&apos;s award-winning clam chowder.
           </p>
         </div>
@@ -47,7 +48,7 @@ export default function OurStoryPage() {
             Good food doesn&apos;t need <em>white tablecloths.</em>
           </h2>
           <p>
-            Born and raised in the Pacific Northwest, Casey has spent his career
+            Casey has spent his career
             celebrating the region&apos;s ingredients and its laid-back
             hospitality. After honing his craft in fine dining kitchens, he set
             out to prove that exceptional food doesn&apos;t require white
@@ -66,7 +67,7 @@ export default function OurStoryPage() {
           <p>
             Today, through <strong>Driftline Provisions</strong>, Casey brings
             restaurant-quality cooking straight to your table. Whether it&apos;s
-            an intimate chef&apos;s dinner, a catered celebration, or a week of
+            an intimate chef&apos;s dinner, a private celebration, or a week of
             meals made in your kitchen, every menu is inspired by the flavors of
             the Pacific Northwest and prepared with the same care that made The
             Chowder Stop a local favorite.
@@ -119,7 +120,7 @@ export default function OurStoryPage() {
               Private chef dinners <span aria-hidden="true">→</span>
             </a>
             <a className="dp-btn dp-btn-ghost" href="/catering">
-              Catering
+              Private Events
             </a>
             <a className="dp-btn dp-btn-ghost" href="/meal-prep">
               Weekly meal prep

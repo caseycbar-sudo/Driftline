@@ -21,7 +21,7 @@ export default function NotFound() {
         </div>
         <nav className="dp-request-form dp-signin-card dp-not-found-links" aria-label="Popular pages">
           <a href="/private-chef">Private chef dinners →</a>
-          <a href="/catering">Catering →</a>
+          <a href="/catering">Private Events →</a>
           <a href="/meal-prep">Weekly meal prep →</a>
           <a href="/sunday-market">Sunday Market chowder →</a>
           <a href="/contact">Contact Casey →</a>

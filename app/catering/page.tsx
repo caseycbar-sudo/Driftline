@@ -3,65 +3,66 @@ import SiteHeader from "../SiteHeader";
 import SiteFooter from "../SiteFooter";
 import InquiryForm from "../private-chef/InquiryForm";
 import "../home.css";
+import "../coast-edition.css";
 import { pageMetadata } from "../site-config";
 import PhotoStrip from "../PhotoStrip";
 
 export const metadata: Metadata = pageMetadata(
   "/catering",
-  "Catering · Driftline Provisions · Astoria, Oregon",
-  "Small-scale catering on Oregon's North Coast from Chef Casey Barella: rehearsal dinners, celebrations, and coastal gatherings with menus designed together.",
+  "Private Events · Driftline Provisions · Astoria, Oregon",
+  "Small-scale private in-home dining on Oregon's North Coast from Chef Casey Barella: celebrations and gatherings with menus designed together.",
 );
 
 const occasions = [
   {
-    title: "Rehearsal dinners & small weddings",
-    body: "A relaxed, generous meal for the people who matter most, served family style or plated.",
+    title: "Rehearsal dinners",
+    body: "A relaxed, generous meal for your invited guests in your home, served family style or plated.",
   },
   {
     title: "Birthdays & celebrations",
-    body: "Milestone dinners, graduations, and backyard parties with food people talk about afterward.",
+    body: "Milestone dinners, graduations, and at-home celebrations with food people talk about afterward.",
   },
   {
-    title: "Company & team gatherings",
-    body: "Offsites, client dinners, and staff celebrations, from working lunches to a proper sit-down meal.",
+    title: "Small gatherings at home",
+    body: "Bring friends around your table for a proper sit-down meal, with a menu we plan together.",
   },
   {
-    title: "Vacation groups",
-    body: "Big rental house on the coast? We feed the whole crew so nobody spends the trip in the kitchen.",
+    title: "Other locations",
+    body: "Thinking about a vacation rental, company gathering or other venue? Talk with Casey first so we can confirm whether the location and service are eligible before accepting a booking.",
   },
 ];
 
 const styles = [
   { title: "Family style", body: "Shared platters passed down the table. Warm, abundant, and easy to talk over." },
   { title: "Plated", body: "Coursed and served to each guest for a more formal evening." },
-  { title: "Buffet & stations", body: "Flexible for larger groups and mingling crowds." },
+  { title: "Share the table", body: "We can discuss a menu and service style suited to your home and guests." },
 ];
 
 export default function CateringPage() {
   return (
-    <main className="dp">
+    <main className="dp coast-edition event-edition">
       <SiteHeader current="/catering" />
 
       <section className="dp-hero dp-hero-short">
         <div className="dp-hero-copy">
           <p className="dp-eyebrow">
-            <span aria-hidden="true" /> Catering on the North Coast
+            <span aria-hidden="true" /> Private events on the North Coast
           </p>
           <h1>
             Gatherings,
             <em>handled.</em>
           </h1>
           <p className="dp-lede">
-            Thoughtful menus built with you and cooked from Astoria&apos;s best
-            ingredients. We take care of the food so you can take care of your
-            guests.
+            Thoughtful menus built with you and cooked in your home kitchen for you
+            and your invited, non-paying guests. We take care of the food so
+            you can enjoy the gathering.
           </p>
           <div className="dp-hero-actions">
-            <a className="dp-btn dp-btn-gold" href="#request">
-              Plan your event <span aria-hidden="true">→</span>
+            <a className="dp-btn dp-btn-gold" href="/contact?about=catering#message">
+              Talk to Casey <span aria-hidden="true">→</span>
             </a>
-            <a className="dp-btn dp-btn-line" href="#how">
-              How it works
+            <a className="dp-btn dp-btn-line" href="#request">
+              Request a proposal
             </a>
           </div>
         </div>
@@ -73,7 +74,7 @@ export default function CateringPage() {
       <section className="dp-section">
         <div className="dp-section-head">
           <p className="dp-eyebrow">
-            <span aria-hidden="true" /> What we cater
+            <span aria-hidden="true" /> Occasions we can help with
           </p>
           <h2>
             Small-scale events, <em>done with care.</em>
@@ -93,7 +94,7 @@ export default function CateringPage() {
         label="Food from Driftline events"
         photos={[
           { src: "/gallery/shortrib.webp", alt: "Braised short rib over creamy polenta", caption: "Braised short rib" },
-          { src: "/gallery/salmon.webp", alt: "Roasted salmon with asparagus and saffron orzo", caption: "Northwest salmon" },
+          { src: "/cookbook/pc/roasted-beet-and-citrus-salad-with-goat-cheese-and-hazelnuts-photo.webp", alt: "Beet, greens and goat cheese salad", caption: "Beet salad", credit: "Vladimír Sládek / Pexels" },
           { src: "/gallery/scallops.webp", alt: "Seared scallops with beurre blanc", caption: "Seared scallops" },
           { src: "/gallery/dessert.webp", alt: "Plated dessert with chocolate drizzle", caption: "Something sweet" },
         ]}
@@ -111,7 +112,7 @@ export default function CateringPage() {
             <p>
               Every event is different, so every event is quoted on its own. The
               proposal covers the menu, staffing, and anything else your event
-              needs, with no surprises on the day.
+              needs, with no surprises on the day. We confirm that the location and service are eligible before accepting any booking.
             </p>
             <div className="dp-style-list">
               {styles.map((style) => (

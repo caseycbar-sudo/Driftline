@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SIDES, type CookbookSide, type Recipe } from "./recipes";
 import { scaleIngredients } from "../portal/grocery-list";
 import "./cookbook.css";
 import SiteHeader from "../SiteHeader";
 import SiteFooter from "../SiteFooter";
 import "../home.css";
+import "../coast-edition.css";
+import {useFoodIdeas,toggleFoodIdea,MAX_IDEAS} from "../public-shortlist";
+import FoodIdeas from "../FoodIdeas";
 import { smallImage } from "../site-config";
 import DishPhoto from "../DishPhoto";
 import { effortOf, isDessert } from "../visit-plan";
@@ -16,19 +19,19 @@ const signInHere = () => `/signin?return_to=${encodeURIComponent(window.location
 const HERO: Record<CookbookSide, { kicker: string; title: [string, string]; lede: string; choose: string; chosen: string; countLabel: string }> = {
   "meal-prep": {
     kicker: "WEEKLY MEAL PREP",
-    title: ["What sounds good", "for your week?"],
-    lede: "Pick a few dishes you'd like in your fridge. Your chef cooks them in your kitchen, portions and labels everything, and leaves the kitchen clean.",
-    choose: "Add to plan",
-    chosen: "Chosen for my meals ✓",
-    countLabel: "meals chosen",
+    title: ["What sounds good", "this week?"],
+    lede: "Save dishes you'd like Casey to cook. Open a recipe to see the ingredients and allergens. No account needed.",
+    choose: "Add to my food ideas",
+    chosen: "On my list ✓",
+    countLabel: "ideas for your week",
   },
   "private-chef": {
     kicker: "PRIVATE CHEF DINNERS",
-    title: ["Build the dinner", "you've been craving."],
-    lede: "Browse Casey's dishes by course and save the ones you love. He'll shape your favorites into a menu for your date, your guests and the season.",
-    choose: "Add to my dinner wishlist",
-    chosen: "On my wishlist ✓",
-    countLabel: "dishes on your wishlist",
+    title: ["What sounds good", "for dinner?"],
+    lede: "Save dishes you'd love at your dinner. See ingredients, allergens and recipes. No date or account needed.",
+    choose: "Add to my food ideas",
+    chosen: "On my list ✓",
+    countLabel: "ideas for your dinner",
   },
 };
 
@@ -53,20 +56,29 @@ export default function CookbookClient({
   const [selected, setSelected] = useState<Recipe>(startRecipe);
   const [portions, setPortions] = useState(startRecipe.servings);
   const [saved, setSaved] = useState<number[]>([]);
+  const ideas=useFoodIdeas();
+  const picked=new Set(ideas.map(d=>d.id));
   const [signedIn, setSignedIn] = useState(false);
   const [showOwnRecipe, setShowOwnRecipe] = useState(startAddingRecipe);
   const [notice, setNotice] = useState("");
   const [customCount, setCustomCount] = useState(0);
   const [detailOpen, setDetailOpen] = useState(false);
+  const detailRef=useRef<HTMLElement>(null);
+  const openerRef=useRef<HTMLElement|null>(null);
+  const returnTargetRef=useRef<HTMLElement|null>(null);
 
   const sideInfo = SIDES[side];
   const hero = HERO[side];
   const sideRecipes = useMemo(() => recipes.filter((r) => r.side === side), [recipes, side]);
 
-  function open(recipe: Recipe, showDetail = true) {
+  function open(recipe: Recipe, trigger?:HTMLElement) {
     setSelected(recipe);
     setPortions(recipe.servings);
-    if (showDetail) setDetailOpen(true);
+    if (window.matchMedia("(max-width: 1050px)").matches) {
+      openerRef.current=trigger??(document.activeElement instanceof HTMLElement?document.activeElement:null);
+      returnTargetRef.current=null;
+      setDetailOpen(true);
+    }
   }
 
   function switchSide(next: CookbookSide, keepUrl = false) {
@@ -101,15 +113,40 @@ export default function CookbookClient({
   }, []);
 
   useEffect(() => {
-    if (!detailOpen) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDetailOpen(false);
+    if (!detailOpen || !detailRef.current) return;
+    const dialog=detailRef.current;
+    const body=document.body, savedX=window.scrollX, savedY=window.scrollY;
+    const old={overflow:body.style.overflow,position:body.style.position,top:body.style.top,left:body.style.left,right:body.style.right,width:body.style.width};
+    // Fixed-body lock also prevents Safari background scroll at the ends of a long modal.
+    Object.assign(body.style,{overflow:"hidden",position:"fixed",top:`-${savedY}px`,left:`-${savedX}px`,right:"0",width:"100%"});
+    dialog.scrollTop=0;
+    const focusable=()=>[...dialog.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex="0"]')].filter(el=>el.getClientRects().length>0&&!el.closest('[hidden]'));
+    const focusFirst=()=>focusable()[0]?.focus({preventScroll:true});
+    const frame=requestAnimationFrame(focusFirst);
+    const key=(event:KeyboardEvent)=>{
+      if(event.key==="Escape"){event.preventDefault();setDetailOpen(false);return;}
+      if(event.key!=="Tab")return;
+      const targets=focusable(),first=targets[0],last=targets.at(-1),active=document.activeElement;
+      if(!first||!last)return;
+      if(!dialog.contains(active)||(event.shiftKey&&active===first)||(!event.shiftKey&&active===last)){
+        event.preventDefault();(event.shiftKey?last:first).focus({preventScroll:true});
+      }
     };
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", close);
-    return () => {
-      document.body.style.overflow = "";
-      window.removeEventListener("keydown", close);
+    const ensureFocus=(event:FocusEvent)=>{if(event.target instanceof Node&&!dialog.contains(event.target))focusFirst()};
+    const media=window.matchMedia("(max-width: 1050px)");
+    const resized=()=>{if(!media.matches)setDetailOpen(false)};
+    window.addEventListener("keydown",key);document.addEventListener("focusin",ensureFocus);
+    if(media.addEventListener)media.addEventListener("change",resized);else media.addListener(resized);
+    return()=>{
+      cancelAnimationFrame(frame);window.removeEventListener("keydown",key);document.removeEventListener("focusin",ensureFocus);
+      if(media.removeEventListener)media.removeEventListener("change",resized);else media.removeListener(resized);
+      Object.assign(body.style,old);
+      if(window.location.pathname!=="/cookbook")return;
+      window.scrollTo({left:savedX,top:savedY,behavior:"instant"});
+      const target=returnTargetRef.current??openerRef.current??document.querySelector<HTMLElement>('.recipe-gallery article.active .open-recipe');
+      const review=Boolean(returnTargetRef.current);
+      returnTargetRef.current=null;openerRef.current=null;
+      if(target?.isConnected){target.focus({preventScroll:true});if(review)target.scrollIntoView({block:"center",behavior:"smooth"});}
     };
   }, [detailOpen]);
 
@@ -124,13 +161,15 @@ export default function CookbookClient({
 
   const factor = portions / selected.servings;
   const scaledIngredients = useMemo(() => scaleIngredients(selected.ingredients, selected.servings, portions), [selected, portions]);
-  const savedOnSide = saved.filter((id) => recipes.find((r) => r.id === id)?.side === side).length;
+  const savedOnSide = ideas.filter(d=>d.side===side).length;
+  function toggleIdea(r:Recipe){
+    const action=toggleFoodIdea({id:r.id,title:r.title,category:r.category,side:r.side});
+    setNotice(action==="added"?"Added to your food ideas. No account needed.":action==="removed"?"Removed from your food ideas.":"Your list has "+MAX_IDEAS+" dishes. Remove one to add another.");
+    window.setTimeout(()=>setNotice(""),3200);
+  }
 
   async function toggleMeal(recipeId: number) {
-    if (!signedIn) {
-      window.location.assign(signInHere());
-      return;
-    }
+    if (!signedIn) return;
     const removing = saved.includes(recipeId);
     setSaved((current) => (removing ? current.filter((id) => id !== recipeId) : [...current, recipeId]));
     try {
@@ -170,21 +209,21 @@ export default function CookbookClient({
 
   return (
     <main className="cookbook">
-      <SiteHeader current={side === "meal-prep" ? "/meal-prep" : "/private-chef"} />
+      <SiteHeader current="/cookbook" />
       <nav className="dp-subnav" aria-label="Cookbook">
         {side === "meal-prep" ? (
           <>
-            <a href="/meal-prep">← Meal prep</a>
-            <a href="/meal-prep#pricing">Packages &amp; pricing</a>
-            <a href="/account">My account</a>
-            <a className="dp-subnav-cta" href="/meal-prep#booking">Check availability →</a>
+            <a href="/meal-prep">← Weekly meals</a>
+            <a href="/meal-prep#pricing">Visit pricing</a>
+            {signedIn&&<a href="/account">My account</a>}
+            <a className="dp-subnav-cta" href="/contact?about=weekly#message">Talk to Casey →</a>
           </>
         ) : (
           <>
             <a href="/private-chef">← Private chef</a>
             <a href="/private-chef#experience">The experience</a>
-            <a href="/account">My account</a>
-            <a className="dp-subnav-cta" href="/private-chef#inquire">Plan a dinner →</a>
+            {signedIn&&<a href="/account">My account</a>}
+            <a className="dp-subnav-cta" href="/contact?about=dinner#message">Talk to Casey →</a>
           </>
         )}
       </nav>
@@ -206,23 +245,23 @@ export default function CookbookClient({
           </h1>
           <span>{hero.lede}</span>
           <div className="hero-choice">
-            <strong>{savedOnSide + (side === "meal-prep" ? customCount : 0)}</strong>
+            <strong>{savedOnSide}</strong>
             <span>{hero.countLabel}</span>
-            {side === "meal-prep" ? <button onClick={() => setShowOwnRecipe(true)}>+ Add my own recipe</button> : null}
+            {side === "meal-prep" ? signedIn ? <button onClick={() => setShowOwnRecipe(true)}>+ Add a recipe to my account{customCount ? ` (${customCount} saved)` : ""}</button> : <a className="book-own-idea" href="/contact?about=weekly#message">Request a different dish ↗</a> : null}
           </div>
         </div>
-        <aside>
-          <strong>{sideRecipes.length}</strong>
-          <span>{side === "meal-prep" ? "meal prep recipes" : "dishes by course"}</span>
-          <strong>{sideInfo.categories.length}</strong>
-          <span>{side === "meal-prep" ? "categories" : "courses"}</span>
-          <strong>
-            {sideInfo.min}–{sideInfo.max}
-          </strong>
-          <span>{sideInfo.unit}</span>
-        </aside>
+        <div className="book-photo-wrap">
+          <img src={side==="meal-prep"?"/cookbook/mp/baked-falafel-bowls-with-herbed-rice-and-roasted-vegetables.webp":"/cookbook/pc/steamed-clams-in-garlic-white-wine-butter-with-grilled-bread.webp"} srcSet={side==="meal-prep"?"/cookbook/mp/baked-falafel-bowls-with-herbed-rice-and-roasted-vegetables-sm.webp 640w, /cookbook/mp/baked-falafel-bowls-with-herbed-rice-and-roasted-vegetables.webp 1280w":"/cookbook/pc/steamed-clams-in-garlic-white-wine-butter-with-grilled-bread-sm.webp 640w, /cookbook/pc/steamed-clams-in-garlic-white-wine-butter-with-grilled-bread.webp 1400w"} sizes="(max-width:650px) 100vw, 45vw" alt={side==="meal-prep"?"Four boxes of falafel, herbed rice and vegetables":"Steamed clams in a pan with grilled bread"} loading="eager" decoding="async"/>
+          <span className="book-photo-credit">{side==="meal-prep"?"Menu inspiration · Ella Olsson / Pexels":"Menu inspiration · Nadin Sh / Pexels"}</span>
+          <aside aria-label="Cookbook facts">
+            <strong>{sideRecipes.length}</strong><span>{side==="meal-prep"?"recipes":"dishes"}</span>
+            <strong>{sideInfo.categories.length}</strong><span>{side==="meal-prep"?"types":"courses"}</span>
+            <strong>{sideInfo.min}–{sideInfo.max}</strong><span>{sideInfo.unit}</span>
+          </aside>
+        </div>
       </section>
 
+      <div className="book-ideas-wrap"><FoodIdeas topic={side==="meal-prep"?"weekly":"dinner"}/></div>
       <section className="book-tools">
         <label>
           <span aria-hidden="true">⌕</span>
@@ -247,18 +286,18 @@ export default function CookbookClient({
             <article
               key={r.id}
               className={selected.id === r.id ? "active" : ""}
-              onClick={() => open(r)}
+              onClick={(e) => open(r,e.currentTarget.querySelector<HTMLElement>(".open-recipe")??undefined)}
             >
               <button
-                className={saved.includes(r.id) ? "save on" : "save"}
-                aria-label={`${saved.includes(r.id) ? "Remove" : hero.choose}: ${r.title}`}
-                aria-pressed={saved.includes(r.id)}
+                className={picked.has(r.id) ? "save on" : "save"}
+                aria-label={`${picked.has(r.id) ? "Remove" : hero.choose}: ${r.title}`}
+                aria-pressed={picked.has(r.id)}
                 onClick={(e) => {
                   e.stopPropagation();
-                  toggleMeal(r.id);
+                  toggleIdea(r);
                 }}
               >
-                {saved.includes(r.id) ? "✓" : "+"}
+                {picked.has(r.id) ? "✓ Added" : "+ Add idea"}
               </button>
               <DishPhoto src={r.image ? smallImage(r.image) : ""} alt={r.title} label={r.category} loading={index < 4 ? "eager" : "lazy"} />
               <div>
@@ -279,7 +318,7 @@ export default function CookbookClient({
                   aria-label={`View full recipe for ${r.title}`}
                   onClick={(e) => {
                     e.stopPropagation();
-                    open(r);
+                    open(r,e.currentTarget);
                   }}
                 >
                   View full recipe →
@@ -290,7 +329,7 @@ export default function CookbookClient({
         </section>
 
         <aside
-          className={`recipe-detail${detailOpen ? " open" : ""}`}
+          id="recipe-detail" ref={detailRef} className={`recipe-detail${detailOpen ? " open" : ""}`}
           role={detailOpen ? "dialog" : undefined}
           aria-modal={detailOpen ? "true" : undefined}
           aria-label={detailOpen ? `${selected.title} recipe details` : undefined}
@@ -304,7 +343,7 @@ export default function CookbookClient({
               <span>PHOTO BY CHEF CASEY</span>
             ) : (
               <span className="photo-credit">
-                Photo: {credit.page ? <a href={credit.page} target="_blank" rel="noreferrer">{credit.author} / {credit.source}</a> : `${credit.author} / ${credit.source}`}
+                Photo inspiration: {credit.page ? <a href={credit.page} target="_blank" rel="noreferrer">{credit.author} / {credit.source}</a> : `${credit.author} / ${credit.source}`}
               </span>
             )}
           </div>
@@ -370,8 +409,11 @@ export default function CookbookClient({
             <span>{factor.toFixed(2)}× batch</span>
           </div>
                     <div className="recipe-actions">
-            <button aria-pressed={saved.includes(selected.id)} onClick={() => toggleMeal(selected.id)}>{saved.includes(selected.id) ? hero.chosen : hero.choose}</button>
+            <button aria-pressed={picked.has(selected.id)} onClick={() => toggleIdea(selected)}>{picked.has(selected.id) ? hero.chosen : hero.choose}</button>
             <button onClick={() => window.print()}>Print recipe</button>
+          </div>
+          <div className="book-detail-next"><a href="/cookbook#food-ideas" onClick={e=>{e.preventDefault();if(detailOpen){returnTargetRef.current=document.querySelector<HTMLElement>("#food-ideas summary");setDetailOpen(false)}else document.querySelector("#food-ideas")?.scrollIntoView({behavior:"smooth"})}}>Review food ideas ↗</a>
+            {signedIn&&<button onClick={()=>toggleMeal(selected.id)}>{saved.includes(selected.id)?"Remove from my account":"Also save to my account"}</button>}
           </div>
           <section className="book-section ingredients">
             <h3>Ingredients</h3>
@@ -443,7 +485,7 @@ export default function CookbookClient({
         </div>
       ) : null}
 
-      {showOwnRecipe ? (
+      {showOwnRecipe && signedIn ? (
         <div className="recipe-modal" role="dialog" aria-modal="true" aria-labelledby="own-recipe-title">
           <form onSubmit={submitOwnRecipe}>
             <button className="modal-close" type="button" onClick={() => setShowOwnRecipe(false)} aria-label="Close">
@@ -485,6 +527,7 @@ export default function CookbookClient({
           </form>
         </div>
       ) : null}
+      {showOwnRecipe&&!signedIn?<div className="book-ideas-wrap"><p>You can describe a favorite recipe to Casey without signing in. <a href="/contact?about=weekly#message">Share your idea ↗</a></p></div>:null}
       <SiteFooter />
     </main>
   );

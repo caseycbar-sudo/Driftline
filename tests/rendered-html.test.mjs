@@ -23,8 +23,11 @@ test("the built worker server-renders the public pages", async () => {
   const worker = await startBuiltWorker();
   try {
     const home = await renderPage(worker, "/");
-    assert.match(home, /<title>Driftline Provisions · Private Chef &amp; Catering in Astoria, Oregon<\/title>/i);
-    assert.match(home, /Weathered by the coast\./);
+    assert.match(home, /<title>Driftline Provisions · Private Chef &amp; Private Events in Astoria, Oregon<\/title>/i);
+    assert.match(home, /Come hungry\./);
+    assert.match(home, /I need help with meals throughout the week/);
+    assert.match(home, /I(&#x27;|&apos;|')m not sure yet/);
+    assert.match(home, /property="og:image" content="https:\/\/www\.driftlineprovisions\.com\/gallery\/scallops\.webp"/);
     assert.match(home, /Astoria Sunday Market/);
     assert.match(home, /The Chowder Stop/);
     assert.match(home, /href="\/catering"/);
@@ -34,12 +37,18 @@ test("the built worker server-renders the public pages", async () => {
     assert.doesNotMatch(home, /squarespace-cdn\.com/);
 
     const mealPrep = await renderPage(worker, "/meal-prep");
-    assert.match(mealPrep, /A week of good meals,/);
-    assert.match(mealPrep, /<section class="pricing section" id="pricing">/);
+    assert.match(mealPrep, /What’s for/);
+    assert.match(mealPrep, /From \$200 per visit, plus groceries/);
+    assert.match(mealPrep, /Talk to Casey/);
+    const estimate = mealPrep.match(/<details(?=[^>]*id="pricing")[^>]*>/)?.[0];
+    assert.ok(estimate, "optional estimate must be present in server-rendered HTML");
+    assert.doesNotMatch(estimate, /\bopen(?:=|\s|>)/, "the estimate is collapsed by default");
     assert.match(mealPrep, /People per meal/);
-    assert.match(mealPrep, /<input(?=[^>]*type="hidden")(?=[^>]*name="packageName")(?=[^>]*value="2 meals for 2")[^>]*>/);
-    // The availability form fields are named, so their values are actually sent.
-    for (const name of ["fullName", "email", "zip", "packageName", "serviceFor"]) {
+    assert.match(mealPrep, /2 meals for 2(?:<!-- -->)? · (?:<!-- -->)?\$200/);
+    // The estimate derives packageName from the validated quote and sends it in
+    // the JSON request, rather than trusting a hidden editable HTML field.
+    // These are the customer-entered fields of the optional availability form.
+    for (const name of ["fullName", "email", "zip", "serviceFor"]) {
       assert.match(mealPrep, new RegExp(`name="${name}"`), `meal prep form is missing ${name}`);
     }
 
@@ -59,6 +68,11 @@ test("the built worker server-renders the public pages", async () => {
 
     const contact = await renderPage(worker, "/contact");
     assert.match(contact, /name="details"/);
+    const contactForm = contact.match(/<form[^>]*class="cv-form"[\s\S]*?<\/form>/)?.[0];
+    assert.ok(contactForm);
+    const required = [...contactForm.matchAll(/<input(?=[^>]*\brequired\b)(?=[^>]*name="([^"]+)")[^>]*>/g)].map((m) => m[1]).sort();
+    assert.deepEqual(required, ["email", "fullName"], "a conversational lead requires only name and email");
+    assert.doesNotMatch(contactForm, /<input[^>]*type="date"[^>]*required/, "first contact does not require a date");
 
     // Every public page shares the same header, with links to each page.
     for (const html of [home, mealPrep, catering, privateChef, story, market, contact]) {

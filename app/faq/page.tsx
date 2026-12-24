@@ -8,7 +8,7 @@ import "../home.css";
 export const metadata: Metadata = pageMetadata(
   "/faq",
   "Questions · Driftline Provisions",
-  "Answers about private chef dinners, weekly meal prep, catering, groceries, allergies, service area and the Sunday Market chowder.",
+  "Answers about private chef dinners, weekly meal prep, private events, groceries, allergies, service area and the Sunday Market chowder.",
 );
 
 /** Structured data so search engines can show these answers directly. */

@@ -76,7 +76,7 @@ export default function StartFlow({
                 <span>A special evening cooked at your table</span>
               </a>
               <a href="/catering">
-                <strong>Catering for an event</strong>
+                <strong>Cooking for a private event</strong>
                 <span>Parties, gatherings and larger groups</span>
               </a>
             </div>

@@ -1,0 +1,29 @@
+.coast-edition.dp,.kitchen .dp-shell,.coast-edition .dp-shell,.cookbook .dp-shell{--dp-navy:#173744;--dp-deep:#102c39;--dp-cream:#edf5f2;--dp-sand:#e3efeb;--dp-paper:#fff;--dp-gold:#276353;--dp-gold-text:#23594e;--dp-gold-light:#a6cdbd;--dp-ink:#18323c;--dp-muted:#445c63;--dp-line:#c6d8d4}
+:is(.coast-edition,.kitchen,.cookbook) .dp-header{background:#102b38;color:#fff;border-color:#38505a}:is(.coast-edition,.kitchen,.cookbook) .dp-header .dp-btn-gold{background:#b9ded1;color:#10353a;border-color:#b9ded1}:is(.coast-edition,.kitchen,.cookbook) .dp-footer{background:#102b38}
+.coast-edition .dp-hero{background:#102b38;color:#fff;grid-template-columns:1fr 1fr}.coast-edition .dp-hero-copy{background:#102b38}.coast-edition .dp-hero h1{color:#fff}.coast-edition .dp-hero h1 em{color:#b2d7c9}.coast-edition .dp-hero .dp-lede{color:#e0ecec}.coast-edition .dp-hero .dp-eyebrow{color:#abd5c6}.coast-edition .dp-hero .dp-btn-gold{background:#b9ded1;color:#12363a}.coast-edition .dp-hero .dp-btn-line{color:white;border-color:#83a39b}.coast-edition .dp-hero-photo figcaption{background:#102b38d9;border:1px solid #69827f}.coast-edition .dp-strip{background:#e6f0ed;color:#254c46}.coast-edition .dp-strip p{color:#254c46}.coast-edition .dp-services,.coast-edition .dp-service,.coast-edition .dp-story{background:white}.coast-edition .dp-service{border:1px solid #cadbd6}.coast-edition .dp-service h3{color:#102b38}.coast-edition .dp-service-foot a{color:#245a4c}.coast-edition .dp-market,.coast-edition .dp-plan-card{background:#173b44}.coast-edition .dp-service-img img{transition:transform .22s}.coast-edition .dp-service:hover img{transform:scale(1.015)}
+.cookbook{background:white!important}.cookbook .book-hero{background:#12323f!important}.cookbook .book-hero h1{letter-spacing:-.055em;font-size:clamp(42px,5vw,78px)}.cookbook .book-hero p,.cookbook .book-hero aside strong{color:#b5d8c7}.cookbook .book-hero>div>span{font:16px/1.5 'Helvetica Neue',Arial,sans-serif;color:#e3efec}.cookbook .dp-subnav{background:#e5efeb;border-color:#b8cbc4}.cookbook .book-tools{background:#fff}.cookbook .book-tools label{border-color:#88a49e}.cookbook .book-tools label input{font-size:16px}.cookbook .book-tools>div button.on{background:#205949;color:#fff}.cookbook .book-hero .book-sides button.on{background:#bdded0;color:#173b36}
+@media(max-width:850px){.coast-edition .dp-hero{grid-template-columns:1fr}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}.coast-edition *,.kitchen *{transition:none!important}}
+
+.coast-edition .dp-hero-market,.coast-edition .dp-hero-photo figcaption span{color:#d7e8e4}.coast-edition .dp-hero-market strong,.coast-edition .dp-hero-photo figcaption strong{color:#fff}.coast-edition .dp-hero-market .dp-dot{background:#9dd8bb}.cookbook #recipe-detail{scroll-margin-top:100px}
+
+.coast-start{margin:0 0 20px;color:#445c63}.coast-start a{color:#23594e;text-decoration:underline;text-underline-offset:3px}
+.cookbook .book-ideas-wrap{padding:15px 4vw 18px;background:#fff;border-bottom:1px solid #c8dbd3}
+.cookbook .book-ideas-wrap .food-ideas{max-width:740px;margin:auto}
+.cookbook .book-own-idea,.cookbook .book-detail-next a,.cookbook .book-detail-next button{font-size:13px;text-decoration:underline;text-underline-offset:3px;color:#246354}
+.cookbook .book-own-idea{color:#ddeee6}
+.cookbook .book-detail-next{display:flex;gap:12px;flex-wrap:wrap;margin-block:12px}
+.cookbook .book-detail-next button{background:none;border:0;padding:0}
+@media(min-width:1051px){.cookbook .book-ideas-wrap .food-ideas{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:start}.cookbook .book-ideas-wrap .food-ideas>.cv-button{margin:0;width:auto}}
+.coast-dinner .dp-shell{--dp-navy:#173744;--dp-deep:#102c39;--dp-gold:#276353;--dp-gold-light:#a6cdbd;--dp-ink:#18323c;--dp-muted:#445c63}
+.coast-dinner .dp-header,.coast-dinner .dp-footer{background:#102b38;color:#fff;border-color:#38505a}
+.coast-dinner .dp-header .dp-btn-gold{background:#b9ded1;color:#10353a;border-color:#b9ded1}
+.cookbook .book-hero{background:#102b38!important;background-image:none!important}
+.cookbook .book-hero p,.cookbook .book-hero aside strong{color:#b5d8c7!important}
+.cookbook .book-tools button.active,.cookbook .recipe-actions button:first-child{background:#205b4e!important;border-color:#205b4e!important}
+.cookbook .book-section h3,.cookbook .detail-title small{color:#245e4e!important}
+.cookbook .recipe-gallery article.active{border-color:#205b4e!important}
+.cookbook .portion-tool{background:#e9f3ef!important}
+.cookbook .save{width:auto;min-height:42px;padding:6px 12px;border-radius:2px;background:#fff;color:#1f554c;box-shadow:0 1px 5px #102b3829;font-size:12px;line-height:1.1}
+.cookbook .save.on{background:#205b4e;color:white}
+.cookbook .book-tools>div button{padding:10px 13px}
+@media(max-width:650px){.cookbook .dp-subnav{display:flex;justify-content:space-between;gap:8px}.cookbook .dp-subnav a{font-size:11px;padding:8px 6px;white-space:normal}.cookbook .dp-subnav-cta{margin-left:0}}

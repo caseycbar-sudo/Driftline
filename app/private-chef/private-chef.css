@@ -90,7 +90,7 @@
 .pc-hero-photo {
   background:
     linear-gradient(90deg, transparent 70%, #f4ede1),
-    url("/private-chef-food-v2.webp") center/cover;
+    url("/gallery/scallops.webp") center/cover;
 }
 .pc-hero-copy {
   padding: 95px 7vw 70px 6vw;
@@ -632,3 +632,55 @@
 
 .pc-hero-copy > div { flex-wrap: wrap; }
 .pc-hero-copy > div > a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* Local public dinner experience, aligned with the rest of the preview. */
+.coast-dinner.pc-page{--pc-navy:#102b38;--pc-paper:#fff;--pc-cream:#e9f3ef;--pc-rust:#205b4e;--pc-sea:#31675c;--pc-ink:#18313d;background:#fff!important;background-image:none!important}
+.coast-dinner .pc-hero{min-height:560px;grid-template-columns:49% 51%;background:#102b38!important}
+.coast-dinner .pc-hero-photo{background:url("/gallery/scallops.webp") center 49%/cover}
+.coast-dinner .pc-hero-copy{padding:clamp(33px,5vw,80px) 5vw;color:white}
+.coast-dinner .pc-hero-copy h1{color:#fff;font-size:clamp(48px,5.2vw,83px);letter-spacing:-.055em}
+.coast-dinner .pc-hero-copy h1 em{color:#b3d9cb}
+.coast-dinner .pc-hero-copy>p,.coast-dinner .pc-hero-copy>small{color:#e0ece8}
+.coast-dinner .pc-hero-copy .pc-kicker{color:#b3d9cb}
+.coast-dinner .pc-hero-copy>div{display:flex;gap:13px;align-items:center;flex-wrap:wrap}
+.coast-dinner .pc-hero-copy>div>a{color:#e8f0ed}
+.coast-dinner .pc-hero-copy .pc-primary{background:#b9ded1!important;color:#102b38!important}
+.coast-dinner .pc-start-price{font:14px/1.5 Arial,sans-serif;margin-top:18px;padding-top:13px;border-top:1px solid #69878b;color:#e2efea}
+.coast-dinner .pc-included,.coast-dinner .pc-menus{background:#173b44!important;color:white}
+.coast-dinner :is(.pc-intro,.pc-process article,.pc-occasions,.pc-price,.pc-inquiry,.pc-inquiry form){background:#f7faf8!important}
+.coast-dinner .pc-price-card{background:#eaf3ef;border-color:#b8cfc5}
+.coast-dinner .pc-price-card a,.coast-dinner .pc-inquiry form>button{background:#205b4e!important;color:white!important}
+.coast-dinner .pc-food-ideas{max-width:780px;margin:25px auto 0}
+.coast-dinner .pc-inquiry a{color:#205b4e;text-decoration:underline}
+.coast-dinner .pc-menu-more a{color:#c5e7da}
+@media(max-width:650px){.coast-dinner .pc-hero{display:flex;flex-direction:column-reverse;min-height:0}.coast-dinner .pc-hero-copy{padding:27px 20px 23px}.coast-dinner .pc-hero-copy h1{font-size:49px;margin:14px 0}.coast-dinner .pc-hero-photo{height:245px;min-height:0}.coast-dinner .pc-hero-copy>div{margin:13px 0 0}.coast-dinner .pc-start-price{margin-top:13px}}
+.coast-dinner .pc-hero-photo{background-image:url("/gallery/scallops.webp")!important}
+.coast-dinner .pc-hero h1 em,.coast-dinner .pc-hero-copy .pc-kicker{color:#b3d9cb!important}
+.coast-dinner :is(.pc-intro,.pc-occasions,.pc-price,.pc-inquiry) .pc-kicker{color:#24594d!important}
+.coast-dinner .pc-menu-grid article{background:#f8fbfa;color:#102b38}
+.coast-dinner .pc-menu-grid article h3,.coast-dinner .pc-menu-grid article p{color:#102b38}
+.coast-dinner .pc-menu-grid article>a{color:#205b4e}
+.coast-dinner .pc-start-price{font-size:14px!important;line-height:1.5!important}
+@media(min-width:901px){
+.coast-dinner .pc-hero{position:relative;isolation:isolate;display:grid;grid-template-columns:47% 53%;min-height:600px;align-items:stretch;background:#102b38!important}
+.coast-dinner .pc-hero-photo{position:absolute;inset:0;z-index:-1;background-image:linear-gradient(90deg,#102b3810 12%,#102b3878 40%,#102b38f5 66%,#102b38 100%),url("/gallery/scallops.webp")!important;background-position:center,30% 49%!important;background-size:cover,cover!important}
+.coast-dinner .pc-hero-copy{grid-column:2;z-index:1;padding-left:4vw;background:linear-gradient(90deg,#102b38b5,#102b38ea 28%,#102b38f2)}
+}
+@media(min-width:901px){
+.coast-dinner .pc-hero-photo{background-color:#102b38;background-image:linear-gradient(90deg,transparent 32%,#102b3855 41%,#102b38e8 55%,#102b38 66%),url("/gallery/scallops.webp")!important;background-size:100% 100%,max(65%,800px) auto!important;background-repeat:no-repeat!important;background-position:left center,left center!important}
+.coast-dinner .pc-hero-copy{background:none}
+}
+
+/* The hero is Casey's own plated sea scallops, not a duplicated menu card.
+   Preserve the plate silhouette rather than zooming into the food. */
+@media(min-width:901px){
+.coast-dinner .pc-hero-photo{background-color:#102b38;background-image:linear-gradient(90deg,transparent 27%,#102b3826 37%,#102b38d9 51%,#102b38 66%),url("/gallery/scallops.webp")!important;background-size:100% 100%,max(65%,800px) auto!important;background-repeat:no-repeat!important;background-position:left center,left 58%!important}
+}
+@media(max-width:900px){.coast-dinner .pc-hero-photo{background-image:url("/gallery/scallops.webp")!important;background-position:center 62%!important;background-size:cover!important}}
+.coast-dinner .pc-menu-credit{display:block;color:#3c5662;font-size:11px;line-height:1.4;margin:4px 18px 0}
+
+/* Touch inputs must remain at 16px or larger to avoid iOS Safari focus zoom. */
+@media(max-width:760px){
+ .coast-dinner .pc-inquiry label{font-size:12px;min-width:0}
+ .coast-dinner .pc-inquiry input,.coast-dinner .pc-inquiry textarea{font-size:16px;min-width:0;width:100%;max-width:100%;min-height:44px}
+}

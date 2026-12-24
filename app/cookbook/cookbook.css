@@ -880,3 +880,9 @@ button.open-recipe {
   .cookbook .book-tools button { flex: none; white-space: nowrap; }
 }
 .effort-note{margin:14px 0 0;padding:11px 14px;border-left:4px solid #4f7d63;background:#eef5ef;font-size:14px;line-height:1.5;color:#26393f}.effort-note b{color:#123349}.effort-note.effort-medium{border-color:#c89b4f;background:#fdf6ea}.effort-note.effort-big{border-color:#b05f3e;background:#fbeee8}.effort-note.effort-dessert{border-color:#8b6a9e;background:#f5f0f8}
+
+/* Full-screen touch recipe: contain overscroll, accommodate dynamic Safari toolbar and safe area. */
+@media(max-width:1050px){
+ .recipe-detail.open{height:100vh;height:100dvh;max-height:100dvh;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:env(safe-area-inset-bottom)}
+ .detail-close{top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right))}
+}

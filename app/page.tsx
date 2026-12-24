@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import SiteHeader from "./SiteHeader";
 import SiteFooter from "./SiteFooter";
+import FoodMosaic from "./FoodMosaic";
 import "./home.css";
+import "./coast-edition.css";
+import "./conversation.css";
 import { CONTACT_EMAIL, SITE_ORIGIN, pageMetadata, smallImage } from "./site-config";
 import { MarketHeroLink } from "./MarketStatus";
 import ReviewsShowcase from "./ReviewsShowcase";
@@ -10,8 +13,8 @@ import { dollars, quoteMealPrepService } from "./pricing-core";
 
 export const metadata: Metadata = pageMetadata(
   "/",
-  "Driftline Provisions · Private Chef & Catering in Astoria, Oregon",
-  "Private chef dinners, catering, and weekly in-home meal prep from Chef Casey Barella on Oregon's North Coast. Home of award-winning clam chowder at the Astoria Sunday Market.",
+  "Driftline Provisions · Private Chef & Private Events in Astoria, Oregon",
+  "Private chef dinners, private events, and weekly in-home meal prep from Chef Casey Barella on Oregon's North Coast. Home of award-winning clam chowder at the Astoria Sunday Market.",
 );
 
 const services = [
@@ -19,41 +22,38 @@ const services = [
     id: "private-chef",
     kicker: "Special occasions",
     title: "Private Chef Dinners",
-    body: "Multi-course dinners cooked in your kitchen or vacation rental, from a table for two to a full house. Menus built around what the coast is giving us that week.",
+    body: "Multi-course dinners cooked in your home kitchen for you and your invited, non-paying guests. Menus built around what the coast is giving us that week.",
     detail: "PRIVATE_CHEF_FROM",
-    image: "/gallery/scallops.webp",
-    alt: "Seared scallops with beurre blanc on a white plate",
+    image: "/cookbook/pc/hazelnut-and-herb-crusted-pork-tenderloin-with-pan-sauce-photo.webp",
+    alt: "Herb-crusted pork tenderloin plated with greens and sauce",
+    credit: "Sylwester Ficek / Pexels",
     href: "/private-chef",
     cta: "Plan a dinner",
   },
   {
     id: "catering",
     kicker: "Gatherings",
-    title: "Catering",
-    body: "Rehearsal dinners, birthdays, and coastal get-togethers. We design the menu with you, then show up and take care of the food so you can take care of your guests.",
+    title: "Private Events",
+    body: "Birthdays, rehearsal dinners, and coastal get-togethers in your home. We design the menu with you and cook for you and your invited, non-paying guests. Ask us about the location before booking.",
     detail: "Menus designed together",
-    image: "/gallery/salad-prep.webp",
-    alt: "Toasted crostini, blistered cherry tomatoes and sweet corn on a cutting board",
+    image: "/cookbook/pc/meyer-lemon-panna-cotta-with-berry-compote.webp",
+    alt: "Three glasses of panna cotta with berry compote",
+    credit: "Mateus Campos Felipe / Unsplash",
     href: "/catering",
     cta: "Plan your event",
   },
   {
     id: "meal-prep",
-    kicker: "Everyday support",
+    kicker: "In your kitchen",
     title: "Weekly Meal Prep",
     body: "A chef comes to your home, cooks a week of meals in your kitchen, portions and labels everything, and leaves the kitchen clean. Groceries at actual cost.",
     detail: "MEAL_PREP_FROM",
-    image: "/hero-food-v2.webp",
-    alt: "Containers of prepared meals with roasted vegetables and grains",
+    image: "/cookbook/mp/chicken-and-potato-curry.webp",
+    alt: "Chicken and potato curry packed in a meal container",
+    credit: "Muhammad Khawar Nazir / Pexels",
     href: "/meal-prep",
     cta: "See how it works",
   },
-];
-
-const gallery = [
-  { src: "/gallery/salmon.webp", alt: "Roasted salmon with asparagus and saffron orzo" },
-  { src: "/gallery/shortrib.webp", alt: "Braised short rib over creamy polenta" },
-  { src: "/gallery/dessert.webp", alt: "Dessert plated with chocolate drizzle and whipped cream" },
 ];
 
 /** Business details in the format search engines read (shown in Google's business panels). */
@@ -63,10 +63,10 @@ const businessJsonLd = {
   "@id": `${SITE_ORIGIN}/#business`,
   name: "Driftline Provisions",
   description:
-    "Private chef dinners, small-scale catering, and weekly in-home meal prep on Oregon's North Coast, plus award-winning clam chowder at the Astoria Sunday Market.",
+    "Private chef dinners, small-scale private events, and weekly in-home meal prep on Oregon's North Coast, plus award-winning clam chowder at the Astoria Sunday Market.",
   url: SITE_ORIGIN,
   email: CONTACT_EMAIL,
-  image: `${SITE_ORIGIN}/og.jpg`,
+  image: `${SITE_ORIGIN}/gallery/scallops.webp`,
   logo: `${SITE_ORIGIN}/brand/driftline-logo-reversed.png`,
   address: { "@type": "PostalAddress", addressLocality: "Astoria", addressRegion: "OR", addressCountry: "US" },
   areaServed: ["Astoria, OR", "Warrenton, OR", "Gearhart, OR", "Seaside, OR", "Cannon Beach, OR"],
@@ -82,10 +82,11 @@ export default async function Home() {
     detail === "PRIVATE_CHEF_FROM"
       ? `From ${dollars(pricing.privateChef.perGuestCents)} per guest`
       : detail === "MEAL_PREP_FROM"
-        ? `From ${dollars(quoteMealPrepService(2, 2)!.totalCents)} per visit`
+        ? `From ${dollars(quoteMealPrepService(2, 2)!.totalCents)}/visit + groceries`
         : detail;
+  const ordered = [services[2], services[0], services[1]];
   return (
-    <main className="dp">
+    <main className="dp coast-edition cv-home">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(businessJsonLd).replace(/</g, "\\u003c") }}
@@ -96,35 +97,25 @@ export default async function Home() {
       <section className="dp-hero" id="top">
         <div className="dp-hero-copy">
           <p className="dp-eyebrow">
-            <span aria-hidden="true" /> Crafted on the Oregon Coast
+            <span aria-hidden="true" /> Astoria, Oregon · Chef Casey Barella
           </p>
           <h1>
-            Weathered by the coast.
-            <em>Made for the table.</em>
+            Come hungry.
+            <em>I’ll cook.</em>
           </h1>
           <p className="dp-lede">
-            Private chef dinners, catering, and weekly meal prep from Chef Casey
-            Barella, built on Astoria&apos;s fish, foraged greens, and slow fire.
+            I’m Chef Casey. My team and I come to your kitchen, cook the food you love and clean up afterward. Whether it’s a Tuesday or a big night, we’ll take care of dinner.
           </p>
-          <div className="dp-hero-actions">
-            <a className="dp-btn dp-btn-gold" href="/private-chef">
-              Plan a private dinner <span aria-hidden="true">→</span>
-            </a>
-            <a className="dp-btn dp-btn-line" href="/meal-prep">
-              Explore weekly meal prep
-            </a>
-            <a className="dp-btn dp-btn-line" href="/start">
-              New here? Start here
-            </a>
-          </div>
-          <MarketHeroLink />
+          <nav className="cv-ways" aria-label="How can Casey help?">
+            <span>What brings you here?</span>
+            <a href="/meal-prep"><div><strong>I need help with meals throughout the week</strong><small>Meals cooked in your home, ready for the fridge.</small></div><span aria-hidden="true">↗</span></a>
+            <a href="/private-chef"><div><strong>I&apos;m planning a dinner or special occasion</strong><small>A restaurant-style evening without leaving home.</small></div><span aria-hidden="true">↗</span></a>
+            <a href="/contact?about=unsure#message"><div><strong>I&apos;m not sure yet</strong><small>Tell me a little. No account or plan needed.</small></div><span aria-hidden="true">↗</span></a>
+          </nav>
         </div>
-        <figure className="dp-hero-photo">
-          <img src="/gallery/chef-casey.webp" alt="Chef Casey Barella cooking in a home kitchen" />
-          <figcaption>
-            <strong>Chef Casey Barella</strong>
-            <span>Astoria, Oregon</span>
-          </figcaption>
+        <figure className="dp-hero-photo cv-food-hero">
+          <img src="/cookbook/pc/lemon-herb-roast-chicken-with-pan-jus.webp" srcSet="/cookbook/pc/lemon-herb-roast-chicken-with-pan-jus-sm.webp 640w, /cookbook/pc/lemon-herb-roast-chicken-with-pan-jus.webp 1400w" sizes="(max-width:850px) 100vw, 49vw" alt="Golden roast chicken with potatoes and fresh herbs in a serving bowl" fetchPriority="high" decoding="async"/>
+          <figcaption><strong>From the cookbook: roast chicken</strong><span>Menu inspiration · Cleireny / Pexels</span></figcaption>
         </figure>
       </section>
 
@@ -136,18 +127,21 @@ export default async function Home() {
         <p>Astoria to Cannon Beach</p>
       </section>
 
+      <FoodMosaic variant="table"/>
+
       {/* SERVICES */}
       <section className="dp-section dp-services" id="services">
         <div className="dp-section-head">
           <p className="dp-eyebrow">
-            <span aria-hidden="true" /> What we offer
+            <span aria-hidden="true" /> At your place
           </p>
           <h2>
-            Three ways to <em>eat well</em> on the coast.
+            What can I <em>cook for you?</em>
           </h2>
         </div>
+        <p className="coast-start">Not sure where to begin? <a href="/contact?about=unsure#message">Ask Casey directly →</a></p>
         <div className="dp-service-grid">
-          {services.map((service, i) => (
+          {ordered.map((service, i) => (
             <article className="dp-service" key={service.id}>
               <a href={service.href} className="dp-service-img" tabIndex={-1} aria-hidden="true">
                 <img src={smallImage(service.image)} alt="" loading="lazy" decoding="async" />
@@ -157,6 +151,7 @@ export default async function Home() {
                 <small>{service.kicker}</small>
                 <h3>{service.title}</h3>
                 <p>{service.body}</p>
+                <small className="dp-service-photo-credit">Menu inspiration · {service.credit}</small>
                 <div className="dp-service-foot">
                   <span>{priceLine(service.detail)}</span>
                   <a href={service.href}>
@@ -191,40 +186,23 @@ export default async function Home() {
               Market days &amp; details <span aria-hidden="true">→</span>
             </a>
           </div>
+          <MarketHeroLink />
         </div>
       </section>
 
       {/* STORY TEASER */}
-      <section className="dp-section dp-story">
+      <section className="dp-section dp-story cv-home-story">
+        <figure className="dp-chef-portrait">
+          <img src="/gallery/chef-casey.webp" srcSet="/gallery/chef-casey-sm.webp 640w, /gallery/chef-casey.webp 1050w" sizes="(max-width:850px) 100vw, 44vw" alt="Chef Casey Barella stirring a pot in a home kitchen" loading="lazy" decoding="async"/>
+          <figcaption>Chef Casey Barella at work</figcaption>
+        </figure>
         <div className="dp-story-copy">
-          <p className="dp-eyebrow">
-            <span aria-hidden="true" /> Meet the chef
-          </p>
+          <p className="dp-eyebrow"><span aria-hidden="true" /> Meet the chef</p>
           <h2>Casey Barella</h2>
-          <p>
-            Born and raised in the Pacific Northwest, Casey built The Chowder
-            Stop in Long Beach, Washington, into an award-winning favorite, then sold it to get
-            back to what he loves most: cooking personal, memorable meals for
-            the people in front of him.
-          </p>
-          <div className="dp-hero-actions">
-            <a className="dp-btn dp-btn-line" href="/our-story">
-              Read Casey&apos;s story <span aria-hidden="true">→</span>
-            </a>
-          </div>
+          <p>Casey built The Chowder Stop in Long Beach, Washington, into an award-winning favorite, then sold it to get back to cooking for the people in front of him.</p>
+          <blockquote>“Great food doesn&apos;t have to be complicated. It just has to be unforgettable.”<cite>Chef Casey Barella</cite></blockquote>
+          <div className="dp-hero-actions"><a className="dp-btn dp-btn-line" href="/our-story">Read Casey&apos;s story <span aria-hidden="true">→</span></a></div>
         </div>
-        <aside className="dp-story-side">
-          <blockquote>
-            “Great food doesn&apos;t have to be complicated. It just has to be
-            unforgettable.”
-            <cite>Chef Casey Barella</cite>
-          </blockquote>
-          <div className="dp-gallery">
-            {gallery.map((photo) => (
-              <img key={photo.src} src={smallImage(photo.src)} alt={photo.alt} loading="lazy" decoding="async" />
-            ))}
-          </div>
-        </aside>
       </section>
 
       <ReviewsShowcase />
@@ -239,25 +217,24 @@ export default async function Home() {
             Let&apos;s plan <em>your table.</em>
           </h2>
           <p>
-            Tell us the date, the headcount, and what you&apos;re celebrating.
-            Casey will reply personally with ideas and a proposal.
+            Tell us a little about what you need, even if you don’t have a date or menu yet. Casey will help you take the next step.
           </p>
           <div className="dp-plan-actions">
-            <a className="dp-btn dp-btn-gold" href="/private-chef#inquire">
-              Request a private dinner <span aria-hidden="true">→</span>
+            <a className="dp-btn dp-btn-gold" href="/contact?about=dinner#message">
+              Talk about a dinner <span aria-hidden="true">→</span>
             </a>
             <a className="dp-btn dp-btn-ghost" href="/catering#request">
-              Ask about catering
+              Ask about an event
             </a>
-            <a className="dp-btn dp-btn-ghost" href="/meal-prep#booking">
-              Check meal prep availability
+            <a className="dp-btn dp-btn-ghost" href="/contact?about=weekly#message">
+              Talk about meals for the week
             </a>
             <a className="dp-btn dp-btn-ghost" href="/contact">
               Send a message
             </a>
           </div>
           <p className="dp-plan-area">
-            Serving Astoria · Warrenton · Gearhart · Seaside · Cannon Beach
+            Serving Astoria · Warrenton · Gearhart · Seaside · Cannon&nbsp;Beach
           </p>
         </div>
       </section>

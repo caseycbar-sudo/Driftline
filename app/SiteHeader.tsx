@@ -6,9 +6,9 @@ import Link from "next/link";
 
 const links = [
   { href: "/private-chef", label: "Private Chef" },
-  { href: "/catering", label: "Catering" },
+  { href: "/catering", label: "Private Events" },
   { href: "/meal-prep", label: "Meal Prep" },
-  { href: "/cookbook", label: "Cookbook", menuOnly: true },
+  { href: "/cookbook", label: "Cookbook" },
   { href: "/sunday-market", label: "Sunday Market" },
   { href: "/our-story", label: "Our Story" },
   { href: "/faq", label: "Questions", menuOnly: true },
@@ -95,16 +95,16 @@ export default function SiteHeader({ current }: { current?: string }) {
             Sign in
           </a>
         )}
-        <a className="dp-nav-cta-mobile" href="/contact" onClick={close}>
-          Plan your table →
+        <a className="dp-nav-cta-mobile" href={current === "/meal-prep" ? "/contact?about=weekly#message" : current === "/private-chef" ? "/contact?about=dinner#message" : current === "/catering" ? "/contact?about=catering#message" : "/contact?about=unsure#message"} onClick={close}>
+          {"Talk to Casey"} →
         </a>
       </nav>
       <div className="dp-header-actions">
         <a className="dp-signin" href={home.href}>
           {home.label}
         </a>
-        <a className="dp-btn dp-btn-gold" href="/contact">
-          Plan your table <span aria-hidden="true">→</span>
+        <a className="dp-btn dp-btn-gold" href={current === "/meal-prep" ? "/contact?about=weekly#message" : current === "/private-chef" ? "/contact?about=dinner#message" : current === "/catering" ? "/contact?about=catering#message" : "/contact?about=unsure#message"}>
+          {"Talk to Casey"} <span aria-hidden="true">→</span>
         </a>
       </div>
       <button

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import SiteHeader from "../SiteHeader";
 import SiteFooter from "../SiteFooter";
 import "../home.css";
+import "../coast-edition.css";
 import { pageMetadata } from "../site-config";
 import { MarketTodayNotice } from "../MarketStatus";
 
@@ -13,7 +14,7 @@ export const metadata: Metadata = pageMetadata(
 
 export default function SundayMarketPage() {
   return (
-    <main className="dp">
+    <main className="dp coast-edition market-edition">
       <SiteHeader current="/sunday-market" />
 
       <section className="dp-hero dp-hero-short">
@@ -83,7 +84,7 @@ export default function SundayMarketPage() {
             <h3>Off season?</h3>
             <p>
               After mid-October, the best way to taste Casey&apos;s cooking is a
-              private dinner, catering for your event, or weekly meal prep at
+              private dinner, a private event, or weekly meal prep at
               home.
             </p>
             <div className="dp-hero-actions">

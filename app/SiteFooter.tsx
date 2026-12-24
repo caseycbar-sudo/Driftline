@@ -8,12 +8,12 @@ export default function SiteFooter() {
         <Link href="/" aria-label="Driftline Provisions home">
           <BrandLogo />
         </Link>
-        <p>Coastal cooking for your table. Private chef, catering, and in-home meal prep on Oregon&apos;s North Coast.</p>
+        <p>Coastal cooking for your table. Private chef, private events, and in-home meal prep on Oregon&apos;s North Coast.</p>
       </div>
       <div className="dp-footer-col">
         <p className="dp-footer-heading">Services</p>
         <a href="/private-chef">Private Chef</a>
-        <a href="/catering">Catering</a>
+        <a href="/catering">Private Events</a>
         <a href="/meal-prep">Weekly Meal Prep</a>
         <a href="/cookbook">Cookbook</a>
       </div>

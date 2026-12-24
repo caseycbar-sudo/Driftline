@@ -1,6 +1,6 @@
 import { smallImage } from "./site-config";
 
-type Photo = { src: string; alt: string; caption?: string };
+type Photo = { src: string; alt: string; caption?: string; credit?: string };
 
 /** A row of four photos (swipeable on phones). */
 export default function PhotoStrip({ photos, label }: { photos: Photo[]; label: string }) {
@@ -9,7 +9,7 @@ export default function PhotoStrip({ photos, label }: { photos: Photo[]; label: 
       {photos.map((photo) => (
         <figure key={photo.src}>
           <img src={smallImage(photo.src)} alt={photo.alt} loading="lazy" decoding="async" />
-          {photo.caption ? <figcaption>{photo.caption}</figcaption> : null}
+          {photo.caption ? <figcaption>{photo.caption}{photo.credit?<small className="photo-strip-credit">Photo inspiration · {photo.credit}</small>:null}</figcaption> : null}
         </figure>
       ))}
     </section>

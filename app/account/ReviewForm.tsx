@@ -75,7 +75,7 @@ export default function ReviewForm({ defaultName, defaultTown }: { defaultName: 
             What was it for?
             <select value={service} onChange={(e) => setService(e.target.value)}>
               {REVIEW_SERVICES.map((s) => (
-                <option key={s}>{s}</option>
+                <option key={s} value={s}>{s === "Catering" ? "Private event" : s}</option>
               ))}
             </select>
           </label>
@@ -114,7 +114,7 @@ export default function ReviewForm({ defaultName, defaultTown }: { defaultName: 
         <ul className="review-mine">
           {mine.map((r) => (
             <li key={r.id}>
-              {"★".repeat(r.rating)} · {r.service} ·{" "}
+              {"★".repeat(r.rating)} · {r.service === "Catering" ? "Private event" : r.service} ·{" "}
               {r.status === "approved" ? "On the website" : r.status === "hidden" ? "Not shown" : "Waiting for Casey"}
             </li>
           ))}
