@@ -11,7 +11,7 @@ const links = [
   { href: "/cookbook", label: "Cookbook" },
   { href: "/sunday-market", label: "Sunday Market" },
   { href: "/our-story", label: "Our Story" },
-  { href: "/faq", label: "Questions", menuOnly: true },
+  { href: "/faq", label: "Questions" },
   { href: "/contact", label: "Contact" },
 ];
 
@@ -25,22 +25,9 @@ function homeFor(session: Session | null) {
 }
 
 export default function SiteHeader({ current }: { current?: string }) {
-  const [open, setOpen] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
-  const close = () => setOpen(false);
   const home = homeFor(session);
-
-  // Take over from the early tap handler (app/early-menu.ts). If the menu was tapped open before
-  // this code loaded, carry that over so the two agree.
-  useEffect(() => {
-    const early = (window as unknown as { __dpMenu?: { hydrated: boolean } }).__dpMenu;
-    if (early) early.hydrated = true;
-    const wasOpened = Boolean(document.querySelector(".dp-nav")?.classList.contains("open"));
-    const frame = window.requestAnimationFrame(() => {
-      if (wasOpened) setOpen(true);
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, []);
+  const contactHref = current === "/meal-prep" ? "/contact?about=weekly#message" : current === "/private-chef" ? "/contact?about=dinner#message" : current === "/catering" ? "/contact?about=catering#message" : "/contact?about=unsure#message";
 
   useEffect(() => {
     fetch("/api/session", { cache: "no-store" })
@@ -49,74 +36,45 @@ export default function SiteHeader({ current }: { current?: string }) {
       .catch(() => {});
   }, []);
 
-  // Close with Escape, and stop the page behind from scrolling while the menu is open.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("keydown", onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previous;
-    };
-  }, [open]);
+  const navigationLinks = links.map((link) => (
+    <a key={link.href} href={link.href} aria-current={current === link.href ? "page" : undefined}>
+      {link.label}
+    </a>
+  ));
 
   return (
     <header className="dp-header dp-shell">
       <Link className="dp-header-logo" href="/" aria-label="Driftline Provisions home">
         <BrandLogo />
       </Link>
-      <nav className={open ? "dp-nav open" : "dp-nav"} aria-label="Main navigation">
-        {session?.signedIn ? (
-          <div className="dp-nav-account">
-            <small>{session.firstName ? `Signed in · ${session.firstName}` : "Signed in"}</small>
-            <a href={home.href} onClick={close}>
-              {home.label} →
-            </a>
-            <a href="/signout?return_to=%2F" onClick={close}>
-              Sign out
-            </a>
-          </div>
-        ) : null}
-        {links.map((link) => (
-          <a
-            key={link.href}
-            href={link.href}
-            onClick={close}
-            className={link.menuOnly ? "dp-nav-menu-only" : undefined}
-            aria-current={current === link.href ? "page" : undefined}
-          >
-            {link.label}
-          </a>
-        ))}
-        {session?.signedIn ? null : (
-          <a className="dp-nav-signin" href="/account" onClick={close}>
-            Sign in
-          </a>
-        )}
-        <a className="dp-nav-cta-mobile" href={current === "/meal-prep" ? "/contact?about=weekly#message" : current === "/private-chef" ? "/contact?about=dinner#message" : current === "/catering" ? "/contact?about=catering#message" : "/contact?about=unsure#message"} onClick={close}>
-          {"Talk to Casey"} →
-        </a>
+      <nav className="dp-nav dp-nav-desktop" aria-label="Main navigation">
+        {navigationLinks}
       </nav>
       <div className="dp-header-actions">
-        <a className="dp-signin" href={home.href}>
-          {home.label}
-        </a>
-        <a className="dp-btn dp-btn-gold" href={current === "/meal-prep" ? "/contact?about=weekly#message" : current === "/private-chef" ? "/contact?about=dinner#message" : current === "/catering" ? "/contact?about=catering#message" : "/contact?about=unsure#message"}>
-          {"Talk to Casey"} <span aria-hidden="true">→</span>
-        </a>
+        <a className="dp-signin" href={home.href}>{home.label}</a>
+        <a className="dp-btn dp-btn-gold" href={contactHref}>Talk to Casey <span aria-hidden="true">→</span></a>
       </div>
-      <button
-        className="dp-menu-toggle"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-label={open ? "Close menu" : "Open menu"}
-      >
-        <span />
-        <span />
-        <span />
-      </button>
+
+      {/* Native disclosure, not a React-controlled toggle. It opens even before
+          hydration and its links follow the summary in keyboard order. */}
+      <details className="dp-mobile-menu" suppressHydrationWarning>
+        <summary className="dp-menu-toggle" aria-controls="dp-mobile-navigation">
+          <span className="dp-menu-icon" aria-hidden="true"><span /><span /><span /></span>
+          <span className="dp-menu-label">Menu</span>
+        </summary>
+        <nav id="dp-mobile-navigation" className="dp-nav dp-nav-mobile" aria-label="Main navigation">
+          {session?.signedIn ? (
+            <div className="dp-nav-account">
+              <small>{session.firstName ? `Signed in · ${session.firstName}` : "Signed in"}</small>
+              <a href={home.href}>{home.label} →</a>
+              <a href="/signout?return_to=%2F">Sign out</a>
+            </div>
+          ) : null}
+          {navigationLinks}
+          {session?.signedIn ? null : <a className="dp-nav-signin" href="/account">Sign in</a>}
+          <a className="dp-nav-cta-mobile" href={contactHref}>Talk to Casey →</a>
+        </nav>
+      </details>
     </header>
   );
 }

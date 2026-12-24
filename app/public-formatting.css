@@ -23,7 +23,7 @@ main.dp,.dp-shell{
 :is(main.dp,main.kitchen,main.coast-dinner,main.cookbook,main.legal-page) :is(button,a){
  -webkit-tap-highlight-color:#e0b45740;
 }
-:is(main.dp,main.kitchen,main.coast-dinner,main.cookbook,main.legal-page) :is(.dp-header,.dp-nav.open){background:#122e3c!important;color:#fff;border-color:#526b76}
+:is(main.dp,main.kitchen,main.coast-dinner,main.cookbook,main.legal-page) :is(.dp-header,.dp-mobile-menu[open] > .dp-nav-mobile){background:#122e3c!important;color:#fff;border-color:#526b76}
 :is(main.dp,main.kitchen,main.coast-dinner,main.cookbook,main.legal-page) .dp-nav a,.dp-signin{color:#fff}
 :is(main.dp,main.kitchen,main.coast-dinner,main.cookbook,main.legal-page) .dp-nav a:hover,
 :is(main.dp,main.kitchen,main.coast-dinner,main.cookbook,main.legal-page) .dp-nav a[aria-current=page]{border-bottom-color:#ebd9b8;color:#fff}

@@ -1,24 +1,37 @@
 /**
- * Makes the phone menu button work before the page's scripts have finished
- * loading. On a slow connection the button is on screen several seconds before
- * the main script arrives, and a tap in that gap used to do nothing.
- *
- * This tiny script runs straight away and handles taps until SiteHeader's own
- * code takes over (it sets `hydrated`). It only opens and closes the menu; the
- * page-scroll lock stays with SiteHeader so the two never disagree about it.
+ * Mobile opening/closing is the native details/summary control, even before
+ * scripts load. This small delegated handler adds dismissal only; it never
+ * competes with the native toggle, and never locks the page's scroll.
  */
 export const EARLY_MENU_SCRIPT = `(function(){
   if (window.__dpMenu) return;
-  window.__dpMenu = { hydrated: false };
-  document.addEventListener("click", function (event) {
-    if (window.__dpMenu.hydrated) return;
+  window.__dpMenu = true;
+  function closeMenus(restoreFocus) {
+    document.querySelectorAll(".dp-mobile-menu[open]").forEach(function(menu) {
+      menu.removeAttribute("open");
+      if (restoreFocus) {
+        var summary = menu.querySelector("summary");
+        if (summary) summary.focus({preventScroll: true});
+      }
+    });
+  }
+  document.addEventListener("click", function(event) {
     var target = event.target;
-    var toggle = target && target.closest ? target.closest(".dp-menu-toggle") : null;
-    var nav = toggle ? document.querySelector(".dp-nav") : null;
-    if (!toggle || !nav) return;
-    var open = !nav.classList.contains("open");
-    nav.classList.toggle("open", open);
-    toggle.setAttribute("aria-expanded", open ? "true" : "false");
-    toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    if (!target || !target.closest) return;
+    // Never intercept summary's native click. Links and outside clicks dismiss.
+    var menu = target.closest(".dp-mobile-menu");
+    if (!menu || target.closest(".dp-nav-mobile a")) closeMenus(false);
   });
+  document.addEventListener("keydown", function(event) {
+    if (event.key === "Escape" && document.querySelector(".dp-mobile-menu[open]")) {
+      event.preventDefault();
+      closeMenus(true);
+    }
+  });
+  var desktop = window.matchMedia("(min-width: 1181px)");
+  function resized(event) { if (event.matches) closeMenus(false); }
+  if (desktop.addEventListener) desktop.addEventListener("change", resized);
+  else if (desktop.addListener) desktop.addListener(resized);
+  window.addEventListener("pagehide", function() { closeMenus(false); });
+  window.addEventListener("pageshow", function(event) { if (event.persisted) closeMenus(false); });
 })();`;

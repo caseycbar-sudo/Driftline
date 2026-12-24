@@ -241,13 +241,19 @@ test("the password APIs refuse visitors who are not signed in and cross-site pos
   }
 });
 
-test("pages carry the early menu script, so the phone menu opens before the page's scripts finish loading", async () => {
+test("pages render a native phone disclosure with navigation immediately after its summary", async () => {
   const worker = await startBuiltWorker();
   try {
     for (const path of ["/", "/meal-prep"]) {
       const html = await renderPage(worker, path);
-      assert.match(html, /window\.__dpMenu/, `${path} should include the early menu handler`);
-      assert.match(html, /dp-menu-toggle/, `${path} should have the menu button`);
+      assert.match(html, /window\.__dpMenu/, `${path} includes optional early dismissal`);
+      const disclosure = html.match(/<details class="dp-mobile-menu"[^>]*>([\s\S]*?)<\/details>/);
+      assert.ok(disclosure, `${path} has native details navigation before hydration`);
+      assert.match(disclosure[1], /<summary class="dp-menu-toggle"[^>]*aria-controls="dp-mobile-navigation"[^>]*>.*?Menu.*?<\/summary><nav id="dp-mobile-navigation"/s);
+      assert.match(disclosure[1], /href="\/meal-prep"/);
+      assert.match(disclosure[1], /href="\/faq"/);
+      assert.match(html, /<nav class="dp-nav dp-nav-desktop"[^>]*>[\s\S]*?href="\/faq"/);
+      assert.doesNotMatch(html, /window\.__dpMenu\.hydrated/, "no competing hydration toggle");
     }
   } finally {
     await worker.dispose();

@@ -142,9 +142,10 @@
   z-index: 40;
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: clamp(12px, 1.2vw, 22px);
   height: 84px;
-  padding: 0 var(--dp-gutter);
+  padding: 0 clamp(20px, 3vw, 52px);
+  overflow: visible;
   background: rgba(22, 35, 47, 0.97);
   backdrop-filter: blur(10px);
 }
@@ -156,15 +157,19 @@
 }
 .dp-nav {
   display: flex;
-  gap: clamp(18px, 2.2vw, 34px);
+  gap: clamp(12px, 1.1vw, 22px);
   margin-left: auto;
+  align-items: center;
 }
 .dp-nav a {
   white-space: nowrap;
   color: #e8e1d3;
-  font-size: 15px;
+  font-size: 14px;
   text-decoration: none;
-  padding: 6px 0;
+  padding: 12px 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
   border-bottom: 1px solid transparent;
 }
 .dp-nav a:hover,
@@ -179,13 +184,17 @@
 .dp-header-actions {
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: clamp(12px, 1.2vw, 20px);
+  flex: none;
 }
 .dp-signin {
   white-space: nowrap;
   color: #e8e1d3;
   font-size: 15px;
   text-decoration: none;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
 }
 .dp-signin:hover {
   color: #fff;
@@ -196,45 +205,36 @@
   padding: 0 18px;
   font-size: 14px;
 }
+/* The mobile disclosure owns its state natively (also works without JS). */
+.dp-mobile-menu { display: none; }
 .dp-menu-toggle {
-  display: none;
-  width: 44px;
-  height: 44px;
-  margin-left: auto;
-  border: 0;
-  background: none;
-  flex-direction: column;
+  display: flex;
+  align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 9px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 10px;
+  border: 1px solid rgba(255,255,255,.35);
+  border-radius: 3px;
+  color: #fff;
+  background: none;
+  list-style: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
 }
-.dp-menu-toggle span {
-  display: block;
-  height: 2px;
-  background: #fff;
-  transition: transform 0.2s;
-}
-.dp-menu-toggle {
-  gap: 6px;
-}
-.dp-menu-toggle span {
-  width: 24px;
-  transition: transform 0.2s, opacity 0.2s;
-}
-.dp-menu-toggle[aria-expanded="true"] span:first-child {
-  transform: translateY(8px) rotate(45deg);
-}
-.dp-menu-toggle[aria-expanded="true"] span:nth-child(2) {
-  opacity: 0;
-}
-.dp-menu-toggle[aria-expanded="true"] span:last-child {
-  transform: translateY(-8px) rotate(-45deg);
-}
-/* Cookbook, Questions and the signed-in block only appear in the phone menu. */
-.dp-nav-menu-only,
-.dp-nav-account {
-  display: none;
-}
+.dp-menu-toggle::-webkit-details-marker { display: none; }
+.dp-menu-toggle::marker { content: ""; }
+.dp-menu-icon { display: flex; width: 24px; flex-direction: column; gap: 6px; pointer-events: none; }
+.dp-menu-icon > span { display: block; width: 24px; height: 2px; background: currentColor; }
+.dp-menu-label { font-size: 14px; font-weight: 600; line-height: 1; pointer-events: none; }
+.dp-mobile-menu[open] .dp-menu-icon > span:first-child { transform: translateY(8px) rotate(45deg); }
+.dp-mobile-menu[open] .dp-menu-icon > span:nth-child(2) { opacity: 0; }
+.dp-mobile-menu[open] .dp-menu-icon > span:last-child { transform: translateY(-8px) rotate(-45deg); }
+.dp-menu-toggle:focus-visible, .dp-header a:focus-visible { outline: 3px solid #ebd9b8; outline-offset: 3px; }
+.dp-nav-account { display: none; }
 
 /* ---------- hero ---------- */
 .dp-hero {
@@ -691,56 +691,48 @@
 
 /* ---------- responsive ---------- */
 @media (max-width: 1180px) {
-  /* iPhone Safari can hide or ignore a dropdown that hangs below a header
-     with a blur filter, so the phone header is plain (it is already 97% solid). */
+  /* Safari must not clip the native dropdown beneath the sticky header. */
   .dp-header {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    overflow: visible;
+    padding-inline: var(--dp-gutter);
   }
-  .dp-menu-toggle {
-    position: relative;
-    z-index: 2;
-    cursor: pointer;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .dp-nav {
-    display: none;
-  }
-  .dp-header-actions {
-    margin-left: auto;
-  }
-  .dp-menu-toggle {
-    display: flex;
-    margin-left: 0;
-  }
-  .dp-nav.open {
+  .dp-nav-desktop { display: none; }
+  .dp-header-actions { margin-left: auto; }
+  .dp-mobile-menu { display: block; flex: none; margin-left: 0; }
+  .dp-nav-mobile { display: none; }
+  .dp-nav-mobile .dp-nav-signin, .dp-nav-mobile .dp-nav-cta-mobile { display: none; }
+  .dp-mobile-menu[open] > .dp-nav-mobile {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 0;
     position: absolute;
-    top: 84px;
+    top: 100%;
     left: 0;
     right: 0;
+    margin: 0;
     padding: 12px var(--dp-gutter) 28px;
-    background: var(--dp-deep);
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-bottom: max(28px, env(safe-area-inset-bottom));
+    background: #122e3c;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
     box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
-  }
-  .dp-nav.open a {
-    padding: 15px 0;
-    font-size: 18px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  }
-  .dp-nav.open {
+    max-height: calc(100vh - 84px);
     max-height: calc(100dvh - 84px);
     overflow-y: auto;
     overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
   }
-  .dp-nav.open .dp-nav-menu-only {
-    display: block;
+  .dp-nav-mobile a {
+    min-height: 48px;
+    padding: 12px 0;
+    font-size: 17px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    white-space: normal;
   }
-  .dp-nav.open .dp-nav-account {
+  .dp-nav-mobile .dp-nav-account {
     display: flex;
     flex-direction: column;
     margin: 4px 0 10px;
@@ -748,23 +740,17 @@
     background: rgba(255, 255, 255, 0.06);
     border-left: 3px solid var(--dp-gold-light);
   }
-  .dp-nav.open .dp-nav-account small {
+  .dp-nav-mobile .dp-nav-account small {
     font-size: 12px;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--dp-gold-light);
   }
-  .dp-nav.open .dp-nav-account a {
-    font-size: 17px;
-    padding: 11px 0;
-  }
-  .dp-nav.open .dp-nav-account a:first-of-type {
-    color: #fff;
-    font-weight: 700;
-  }
-  .dp-nav.open .dp-nav-account a:last-child {
-    border-bottom: 0;
-  }
+  .dp-nav-mobile .dp-nav-account a { font-size: 17px; padding: 11px 0; }
+  .dp-nav-mobile .dp-nav-account a:first-of-type { color: #fff; font-weight: 700; }
+  .dp-nav-mobile .dp-nav-account a:last-child { border-bottom: 0; }
+}
+@media (max-width: 1180px) {
   .dp-service-grid {
     grid-template-columns: 1fr 1fr;
   }
@@ -799,18 +785,17 @@
   .dp-header-actions {
     display: none;
   }
-  .dp-menu-toggle {
-    margin-left: auto;
-  }
-  .dp-nav.open {
-    top: 72px;
+  .dp-mobile-menu { margin-left: auto; }
+  .dp-mobile-menu[open] > .dp-nav-mobile {
+    max-height: calc(100vh - 72px);
     max-height: calc(100dvh - 72px);
   }
-  .dp-nav.open .dp-nav-signin,
-  .dp-nav.open .dp-nav-cta-mobile {
-    display: block;
+  .dp-nav-mobile .dp-nav-signin,
+  .dp-nav-mobile .dp-nav-cta-mobile {
+    display: flex;
   }
-  .dp-nav.open .dp-nav-cta-mobile {
+  .dp-nav-mobile .dp-nav-cta-mobile {
+    justify-content: center;
     margin-top: 18px;
     padding: 15px 0;
     border: 0;
