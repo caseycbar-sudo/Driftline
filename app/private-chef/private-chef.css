@@ -684,3 +684,16 @@
  .coast-dinner .pc-inquiry label{font-size:12px;min-width:0}
  .coast-dinner .pc-inquiry input,.coast-dinner .pc-inquiry textarea{font-size:16px;min-width:0;width:100%;max-width:100%;min-height:44px}
 }
+
+/* Use actual crawlable, responsive photos instead of loading CSS backgrounds.
+   Match the established cover/crop and desktop gradient exactly. */
+.coast-dinner .pc-hero-photo{position:relative;overflow:hidden;background:#102b38!important}
+.coast-dinner .pc-hero-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 62%;display:block}
+@media(min-width:901px){
+ .coast-dinner .pc-hero-photo{position:absolute;inset:0;z-index:-1}
+ .coast-dinner .pc-hero-photo img{inset:auto;left:0;top:58%;width:max(65%,800px);height:auto;max-width:none;transform:translateY(-58%);object-fit:contain}
+ .coast-dinner .pc-hero-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 27%,#102b3826 37%,#102b38d9 51%,#102b38 66%);pointer-events:none}
+}
+.coast-dinner .pc-menu-grid article>div{overflow:hidden}
+.coast-dinner .pc-menu-grid article>div img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+.coast-dinner .pc-menu-grid article:first-child>div img{object-position:center 76%}

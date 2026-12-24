@@ -1,16 +1,17 @@
+import { serviceJsonLd, serializeJsonLd } from "../seo-schema";
 import type { Metadata } from "next";
 import SiteHeader from "../SiteHeader";
 import SiteFooter from "../SiteFooter";
 import InquiryForm from "../private-chef/InquiryForm";
 import "../home.css";
 import "../coast-edition.css";
-import { pageMetadata } from "../site-config";
+import { pageMetadata, SOCIAL_IMAGES } from "../site-config";
 import PhotoStrip from "../PhotoStrip";
 
 export const metadata: Metadata = pageMetadata(
   "/catering",
-  "Private Events · Driftline Provisions · Astoria, Oregon",
-  "Small-scale private in-home dining on Oregon's North Coast from Chef Casey Barella: celebrations and gatherings with menus designed together.",
+  "Private In-Home Events in Astoria, OR | Driftline Provisions",
+  "Plan a small private gathering in your home kitchen for you and invited non-paying guests. Ask Chef Casey about menus, dates and location eligibility.", SOCIAL_IMAGES.privateEvents,
 );
 
 const occasions = [
@@ -41,16 +42,17 @@ const styles = [
 export default function CateringPage() {
   return (
     <main className="dp coast-edition event-edition">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{__html:serializeJsonLd(serviceJsonLd("/catering"))}} />
       <SiteHeader current="/catering" />
 
       <section className="dp-hero dp-hero-short">
         <div className="dp-hero-copy">
           <p className="dp-eyebrow">
-            <span aria-hidden="true" /> Private events on the North Coast
+            <span aria-hidden="true" /> Private in-home events · Astoria, Oregon
           </p>
           <h1>
-            Gatherings,
-            <em>handled.</em>
+            Private gatherings,
+            <em>handled at home.</em>
           </h1>
           <p className="dp-lede">
             Thoughtful menus built with you and cooked in your home kitchen for you
@@ -67,7 +69,7 @@ export default function CateringPage() {
           </div>
         </div>
         <figure className="dp-hero-photo">
-          <img src="/gallery/salad-prep.webp" alt="Crostini, blistered cherry tomatoes and sweet corn prepped on a cutting board" />
+          <img src="/gallery/salad-prep.webp" srcSet="/gallery/salad-prep-sm.webp 640w, /gallery/salad-prep.webp 1400w" sizes="(max-width:850px) 100vw, 50vw" width={1400} height={1050} fetchPriority="high" decoding="async" alt="Crostini, blistered cherry tomatoes and sweet corn prepped on a cutting board" />
         </figure>
       </section>
 

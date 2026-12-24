@@ -3,12 +3,13 @@ import SiteHeader from "../SiteHeader";
 import SiteFooter from "../SiteFooter";
 import "../home.css";
 import "../coast-edition.css";
-import { pageMetadata, smallImage } from "../site-config";
+import { pageMetadata, smallImage, SOCIAL_IMAGES } from "../site-config";
+import { staticPhotoSource } from "../public-photo-sizes";
 
 export const metadata: Metadata = pageMetadata(
   "/our-story",
-  "Our Story · Chef Casey Barella · Driftline Provisions",
-  "Chef Casey Barella: Fine dining trained, founder of the award-winning Chowder Stop in Long Beach, Washington, and now cooking at your table through Driftline Provisions.",
+  "Meet Chef Casey Barella in Astoria, OR | Driftline Provisions",
+  "Meet Casey Barella, founder of The Chowder Stop and the personal chef behind Driftline’s in-home meal prep and private dining on Oregon’s North Coast.", SOCIAL_IMAGES.chef,
 );
 
 const gallery = [
@@ -29,7 +30,7 @@ export default function OurStoryPage() {
             <span aria-hidden="true" /> Our story
           </p>
           <h1>
-            Casey Barella.
+            Chef Casey Barella.
             <em>Cooking for the coast.</em>
           </h1>
           <p className="dp-lede">
@@ -38,7 +39,7 @@ export default function OurStoryPage() {
           </p>
         </div>
         <figure className="dp-hero-photo">
-          <img src="/gallery/chef-casey.webp" alt="Chef Casey Barella cooking in a home kitchen" />
+          <img src="/gallery/chef-casey.webp" srcSet="/gallery/chef-casey-sm.webp 640w, /gallery/chef-casey.webp 1050w" sizes="(max-width:850px) 100vw, 50vw" width={1050} height={1400} fetchPriority="high" decoding="async" alt="Chef Casey Barella cooking in a home kitchen" />
         </figure>
       </section>
 
@@ -81,7 +82,7 @@ export default function OurStoryPage() {
           </blockquote>
           <div className="dp-gallery dp-gallery-2">
             {gallery.map((photo) => (
-              <img key={photo.src} src={smallImage(photo.src)} alt={photo.alt} loading="lazy" decoding="async" />
+              <img key={photo.src} src={smallImage(photo.src)} {...staticPhotoSource(photo.src)} sizes="auto, (max-width:760px) 50vw, 25vw" alt={photo.alt} loading="lazy" decoding="async" />
             ))}
           </div>
         </aside>
@@ -89,7 +90,7 @@ export default function OurStoryPage() {
 
       <section className="dp-market">
         <figure>
-          <img src="/gallery/chowder-stand.webp" alt="Chef Casey at the clam chowder stand" loading="lazy" />
+          <img src="/gallery/chowder-stand.webp" srcSet="/gallery/chowder-stand-sm.webp 640w, /gallery/chowder-stand.webp 1400w" sizes="(max-width:850px) 100vw, 50vw" width={1400} height={1050} alt="Chef Casey at the clam chowder stand" loading="lazy" decoding="async" />
         </figure>
         <div className="dp-market-copy">
           <p className="dp-eyebrow dp-eyebrow-light">

@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import SiteHeader from "../SiteHeader";
 import SiteFooter from "../SiteFooter";
 import ContactForm,{type About} from "./ContactForm";
-import { CONTACT_EMAIL, pageMetadata } from "../site-config";
+import { CONTACT_EMAIL, pageMetadata, SOCIAL_IMAGES } from "../site-config";
 import "../home.css";
 import "../coast-edition.css";
 import "../conversation.css";
 
-export const metadata: Metadata = pageMetadata("/contact","Contact · Driftline Provisions · Astoria, Oregon","Talk with Chef Casey Barella about meals during the week, private dinners or a gathering on Oregon's North Coast.");
+export const metadata: Metadata = pageMetadata("/contact","Contact an Astoria Personal Chef | Driftline Provisions","Ask Chef Casey about weekly meal prep or private in-home dining in Astoria, Warrenton and Oregon’s North Coast. No account or payment to inquire.", SOCIAL_IMAGES.chef);
 
 export default async function ContactPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const p=await searchParams;const a=Array.isArray(p.about)?p.about[0]:p.about;
@@ -16,9 +16,9 @@ export default async function ContactPage({searchParams}:{searchParams:Promise<R
   <SiteHeader current="/contact"/>
   <section className="cv-meet" id="message" aria-labelledby="contact-title">
     <div className="cv-intro"><p className="cv-kicker">A conversation with Casey</p>
-      <h1 id="contact-title">Let’s talk <em>about food.</em></h1>
+      <h1 id="contact-title">Talk with <em>Chef Casey.</em></h1>
       <p>You don’t need a plan to get in touch. Tell me whatever you’ve got in mind and we’ll figure it out together.</p>
-      <figure><img src="/gallery/chef-casey.webp" alt="Chef Casey preparing a meal in a customer's kitchen"/><figcaption>Chef Casey Barella · Astoria, OR</figcaption></figure>
+      <figure><img src="/gallery/chef-casey.webp" srcSet="/gallery/chef-casey-sm.webp 640w, /gallery/chef-casey.webp 1050w" sizes="(max-width:850px) 100vw, 35vw" width={1050} height={1400} decoding="async" alt="Chef Casey preparing a meal in a home kitchen"/><figcaption>Chef Casey Barella · Astoria, OR</figcaption></figure>
       <p className="cv-town">Serving Astoria, Warrenton, Gearhart, Seaside and Cannon Beach.</p>
     </div>
     <div className="cv-paper"><p className="cv-kicker">Start here</p><h2>Tell me what you have in mind.</h2><ContactForm initial={about}/></div>

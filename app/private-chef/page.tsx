@@ -1,3 +1,4 @@
+import { serviceJsonLd, serializeJsonLd } from "../seo-schema";
 import "./private-chef.css";
 import InquiryForm from "./InquiryForm";
 import SiteHeader from "../SiteHeader";
@@ -8,23 +9,23 @@ import "../conversation.css";
 import FoodIdeas from "../FoodIdeas";
 import {getCookbook} from "../../db/cookbook";
 import type { Metadata } from "next";
-import { pageMetadata, smallImage } from "../site-config";
+import { pageMetadata, smallImage, SOCIAL_IMAGES } from "../site-config";
 import ReviewsShowcase from "../ReviewsShowcase";
 import { getPricing } from "../../db/pricing";
 import { dollars } from "../pricing-core";
 
 export const metadata: Metadata = pageMetadata(
   "/private-chef",
-  "Private Chef Dinners · Driftline Provisions · Astoria, Oregon",
-  "A restaurant-caliber dinner in your home kitchen on Oregon's North Coast. Chef Casey Barella plans the menu, shops, cooks, serves, and leaves the kitchen clean.",
+  "Private Chef Dinners in Astoria, OR | Driftline Provisions",
+  "Chef Casey Barella plans, cooks and serves private dinners in your home kitchen in Astoria, Warrenton and Oregon’s North Coast. Ask about your date.", SOCIAL_IMAGES.privateChef,
 );
 
 const occasions = ["Anniversaries", "Birthday dinners", "Dinner with friends", "Celebrations", "Family gatherings", "Just because"];
 
 const sampleMenus = [
-  { name: "The North Coast", detail: "Oysters on the half shell · pan-roasted halibut with chanterelles · marionberry cobbler", image: "/cookbook/pc/oysters-on-the-half-shell-with-champagne-mignonette.webp", credit: "Photo: Mitili Mitili / Unsplash" },
-  { name: "The Hearth Table", detail: "Butternut squash soup with brown butter · braised short ribs with polenta · chocolate hazelnut torte", image: "/gallery/shortrib.webp" },
-  { name: "Garden & Tide", detail: "Summer corn and tomato bruschetta · seared scallops with beurre blanc · Meyer lemon panna cotta", image: "/gallery/salad-prep.webp" },
+  { name: "The North Coast", detail: "Oysters on the half shell · pan-roasted halibut with chanterelles · marionberry cobbler", image: "/cookbook/pc/oysters-on-the-half-shell-with-champagne-mignonette.webp", alt: "Oysters on the half shell", imageHeight: 960, credit: "Photo: Mitili Mitili / Unsplash" },
+  { name: "The Hearth Table", detail: "Butternut squash soup with brown butter · braised short ribs with polenta · chocolate hazelnut torte", image: "/gallery/shortrib.webp", alt: "Braised short ribs over creamy polenta", imageHeight: 853 },
+  { name: "Garden & Tide", detail: "Summer corn and tomato bruschetta · seared scallops with beurre blanc · Meyer lemon panna cotta", image: "/gallery/salad-prep.webp", alt: "Crostini, cherry tomatoes and sweet corn on a cutting board", imageHeight: 480 },
 ];
 
 // Prices come from the owner dashboard, so render per request.
@@ -37,13 +38,14 @@ export default async function PrivateChefPage() {
   const dishCount=cookbook.filter(d=>d.side==="private-chef").length;
   const minWord = NUMBER_WORDS[privateChef.minGuests] ?? String(privateChef.minGuests);
   return <main className="pc-page coast-dinner">
+    <script type="application/ld+json" dangerouslySetInnerHTML={{__html:serializeJsonLd(serviceJsonLd("/private-chef"))}} />
     <SiteHeader current="/private-chef" />
 
     <section className="pc-hero">
-      <div className="pc-hero-photo" role="img" aria-label="Chef Casey Barella’s seared sea scallops with beurre blanc, plated for a private dinner" />
+      <div className="pc-hero-photo"><img src="/gallery/scallops.webp" srcSet="/gallery/scallops-sm.webp 640w, /gallery/scallops.webp 1400w" sizes="(max-width:900px) 100vw, max(65vw,800px)" width={1400} height={1050} alt="Chef Casey Barella’s seared sea scallops with beurre blanc, plated for a private dinner" fetchPriority="high" decoding="async" /></div>
       <div className="pc-hero-copy">
-        <p className="pc-kicker">PRIVATE DINING · OREGON NORTH COAST</p>
-        <h1>Enjoy dinner.<br/><em>I’ll handle the rest.</em></h1>
+        <p className="pc-kicker">PRIVATE CHEF · ASTORIA, OREGON</p>
+        <h1>Private dinners.<br/><em>I’ll handle the rest.</em></h1>
         <p>Whether it’s a birthday or dinner with friends, we&apos;ll cook in your home kitchen for you and your invited, non-paying guests, then wash up. You get to sit at the table.</p>
         <div><a className="pc-primary" href="/contact?about=dinner#message">Talk to Casey <span>↗</span></a><a href="#menus">See menu ideas ↓</a><a href="#pricing">See starting prices ↓</a></div>
         <p className="pc-start-price">Three-course dinners from {dollars(privateChef.perGuestCents)} per guest for {privateChef.minGuests} or more. {privateChef.minGuests>2&&privateChef.smallTableMinCents>0?`Smaller tables from ${dollars(privateChef.smallTableMinCents)}.`:""}</p>
@@ -68,7 +70,7 @@ export default async function PrivateChefPage() {
 
     <section className="pc-menus" id="menus">
       <div className="pc-section-head"><p className="pc-kicker">MENU INSPIRATION</p><h2>What are you<br/>in the mood for?</h2><p>Every menu is customized. These are ideas, not fixed packages.</p></div>
-      <div className="pc-menu-grid">{sampleMenus.map(menu => <article key={menu.name}><div style={{backgroundImage:`url('${smallImage(menu.image)}')`}}/><span>SAMPLE EXPERIENCE</span><h3>{menu.name}</h3><p>{menu.detail}</p>{menu.credit?<small className="pc-menu-credit">{menu.credit}</small>:null}<a href="/contact?about=dinner#message">Talk about your dinner →</a></article>)}</div>
+      <div className="pc-menu-grid">{sampleMenus.map(menu => <article key={menu.name}><div><img src={smallImage(menu.image)} width={640} height={menu.imageHeight} alt={menu.alt} loading="lazy" decoding="async" /></div><span>SAMPLE EXPERIENCE</span><h3>{menu.name}</h3><p>{menu.detail}</p>{menu.credit?<small className="pc-menu-credit">{menu.credit}</small>:null}<a href="/contact?about=dinner#message">Talk about your dinner →</a></article>)}</div>
       <p className="pc-menu-more"><a href="/cookbook?side=private-chef">Browse all {dishCount} dinner dishes and save ideas →</a></p><div className="pc-food-ideas"><FoodIdeas topic="dinner"/></div>
     </section>
 

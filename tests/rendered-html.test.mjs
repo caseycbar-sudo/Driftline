@@ -23,23 +23,27 @@ test("the built worker server-renders the public pages", async () => {
   const worker = await startBuiltWorker();
   try {
     const home = await renderPage(worker, "/");
-    assert.match(home, /<title>Driftline Provisions · Private Chef &amp; Private Events in Astoria, Oregon<\/title>/i);
-    assert.match(home, /Come hungry\./);
+    assert.match(home, /<title>Private Chef &amp; In-Home Meal Prep in Astoria, OR \| Driftline<\/title>/i);
+    assert.match(home, /Your personal chef\./);
     assert.match(home, /I need help with meals throughout the week/);
     assert.match(home, /I(&#x27;|&apos;|')m not sure yet/);
     assert.match(home, /property="og:image" content="https:\/\/www\.driftlineprovisions\.com\/gallery\/scallops\.webp"/);
     assert.match(home, /Astoria Sunday Market/);
     assert.match(home, /The Chowder Stop/);
+    assert.match(home, /"@type":"Organization"/);
+    assert.match(home, /\/brand\/driftline-logo-dark\.png/);
+    assert.doesNotMatch(home, /"@type":"LocalBusiness"/);
     assert.match(home, /href="\/catering"/);
     assert.match(home, /href="\/meal-prep"/);
     // The logo is served from this site, not hot-linked from Squarespace.
-    assert.match(home, /\/brand\/driftline-logo-reversed\.png/);
+    assert.match(home, /\/brand\/driftline-logo-reversed\.webp/);
     assert.doesNotMatch(home, /squarespace-cdn\.com/);
 
     const mealPrep = await renderPage(worker, "/meal-prep");
-    assert.match(mealPrep, /What’s for/);
+    assert.match(mealPrep, /In-home meal prep\./i);
     assert.match(mealPrep, /From \$200 per visit, plus groceries/);
     assert.match(mealPrep, /Talk to Casey/);
+    assert.match(mealPrep, /"@type":"Service"/);
     const estimate = mealPrep.match(/<details(?=[^>]*id="pricing")[^>]*>/)?.[0];
     assert.ok(estimate, "optional estimate must be present in server-rendered HTML");
     assert.doesNotMatch(estimate, /\bopen(?:=|\s|>)/, "the estimate is collapsed by default");
@@ -53,12 +57,15 @@ test("the built worker server-renders the public pages", async () => {
     }
 
     const catering = await renderPage(worker, "/catering");
-    assert.match(catering, /Gatherings,/);
+    assert.match(catering, /Private gatherings,/);
     assert.match(catering, /id="request"/);
     assert.match(catering, /name="guestCount"/);
+    assert.match(catering, /"@type":"Service"/);
 
     const privateChef = await renderPage(worker, "/private-chef");
     assert.match(privateChef, /id="inquire"/);
+    assert.match(privateChef, /"@type":"Service"/);
+    assert.match(privateChef, /<img[^>]+src="\/gallery\/scallops\.webp"/);
 
     const story = await renderPage(worker, "/our-story");
     assert.match(story, /The Chowder Stop/);
@@ -146,23 +153,43 @@ test("sign-in pages render and work without JavaScript", async () => {
 test("search basics: titles, main address, sitemap, robots, not-found", async () => {
   const worker = await startBuiltWorker();
   try {
-    const titles = new Set();
-    for (const path of ["/", "/private-chef", "/catering", "/meal-prep", "/sunday-market", "/our-story", "/contact", "/cookbook", "/disclosures", "/faq"]) {
+    const titles = new Set(), descriptions = new Set();
+    for (const path of ["/", "/private-chef", "/catering", "/meal-prep", "/sunday-market", "/our-story", "/contact", "/cookbook", "/cookbook?side=private-chef", "/disclosures", "/faq"]) {
       const html = await renderPage(worker, path);
       const title = html.match(/<title>([^<]+)<\/title>/)?.[1] ?? "";
       assert.ok(title && !titles.has(title), `${path} needs its own title (got "${title}")`);
       titles.add(title);
+      const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1] ?? "";
+      assert.ok(description && !descriptions.has(description), `${path} requires its own description`);
+      descriptions.add(description);
+      assert.equal((html.match(/<h1(?:>| )/g)??[]).length, 1, `${path} has one descriptive H1`);
+      assert.match(html, /property="og:image" content="https:\/\/www\.driftlineprovisions\.com\//);
+      assert.match(html, /name="twitter:card" content="summary_large_image"/);
       const canonical = `https://www.driftlineprovisions.com${path === "/" ? "/" : path}`;
-      assert.match(html, new RegExp(`<link rel="canonical" href="${canonical.replace(/[/.]/g, "\\$&")}"`), `${path} canonical`);
+      assert.ok(html.includes(`<link rel="canonical" href="${canonical}"`), `${path} canonical`);
       assert.doesNotMatch(html, /name="robots" content="noindex/, `${path} must be indexable`);
     }
 
     const robots = await (await worker.fetch("/robots.txt")).text();
     assert.match(robots, /Disallow: \/account/);
+    const groups = robots.split(/\n\s*\n/).filter(x=>x.includes("User-Agent:"));
+    const group = name => groups.find(x => x.includes(`User-Agent: ${name}\n`));
+    for (const agent of ["*", "OAI-SearchBot", "GPTBot"]) {
+      const rules=group(agent);
+      assert.ok(rules, `${agent} rules present`);
+      for (const path of ["/account","/chef","/staff","/portal","/auth/","/api/","/signout"]) assert.ok(rules.includes(`Disallow: ${path}\n`) || rules.endsWith(`Disallow: ${path}`), `${agent} blocks ${path}`);
+    }
+    assert.ok(group("OAI-SearchBot").includes("Allow: /api/dish-photo/"));
+    assert.ok(group("*").includes("Allow: /api/dish-photo/"));
+    assert.ok(!group("GPTBot").includes("/api/dish-photo/"),"training access unchanged");
+    assert.ok(group("GPTBot").includes("Disallow: /signin"));
+    assert.ok(!group("*").includes("Disallow: /signin"),"public sign-in is crawlable so noindex can be read");
     assert.match(robots, /Sitemap: https:\/\/www\.driftlineprovisions\.com\/sitemap\.xml/);
     const sitemap = await (await worker.fetch("/sitemap.xml")).text();
     assert.match(sitemap, /<loc>https:\/\/www\.driftlineprovisions\.com\/private-chef<\/loc>/);
-    assert.doesNotMatch(sitemap, /account|portal|signin/);
+    assert.match(sitemap, /<loc>https:\/\/www\.driftlineprovisions\.com\/<\/loc>/);
+    assert.ok(sitemap.includes("<loc>https://www.driftlineprovisions.com/cookbook?side=private-chef</loc>"));
+    assert.doesNotMatch(sitemap, /account|portal|signin|\/start/);
 
     const missing = await worker.fetch("/an-old-squarespace-page", { headers: { accept: "text/html" } });
     assert.equal(missing.status, 404);
@@ -170,7 +197,14 @@ test("search basics: titles, main address, sitemap, robots, not-found", async ()
 
     const start = await worker.fetch("/start", { redirect: "manual" });
     assert.equal(start.status, 200);
-    assert.match(await start.text(), /Get started/);
+    const startHtml=await start.text();
+    assert.match(startHtml, /Get started/);
+    assert.match(startHtml, /name="robots" content="noindex/);
+    const dinnerRecipe = await renderPage(worker,"/cookbook?side=private-chef&recipe=999999");
+    assert.ok(dinnerRecipe.includes('<link rel="canonical" href="https://www.driftlineprovisions.com/cookbook?side=private-chef"'));
+    assert.doesNotMatch(dinnerRecipe, /"@type":"Recipe"/, 'collection is not a dedicated recipe result');
+    const contact = await renderPage(worker,"/contact?about=weekly");
+    assert.ok(contact.includes('<link rel="canonical" href="https://www.driftlineprovisions.com/contact"'));
 
     const apex = await worker.fetch("http://driftlineprovisions.com/privatechef?ref=card", { redirect: "manual" });
     assert.equal(apex.status, 301);

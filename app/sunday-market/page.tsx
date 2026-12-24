@@ -3,13 +3,13 @@ import SiteHeader from "../SiteHeader";
 import SiteFooter from "../SiteFooter";
 import "../home.css";
 import "../coast-edition.css";
-import { pageMetadata } from "../site-config";
+import { pageMetadata, SOCIAL_IMAGES } from "../site-config";
 import { MarketTodayNotice } from "../MarketStatus";
 
 export const metadata: Metadata = pageMetadata(
   "/sunday-market",
-  "Astoria Sunday Market · Award-Winning Clam Chowder · Driftline Provisions",
-  "Find Driftline Provisions' award-winning clam chowder at the Astoria Sunday Market on 12th Street, Sundays 10am to 3pm, Mother's Day through mid-October.",
+  "Astoria Sunday Market Clam Chowder | Driftline Provisions",
+  "Find Driftline Provisions’ award-winning clam chowder at the Astoria Sunday Market on 12th Street. Check the seasonal market hours before visiting.", SOCIAL_IMAGES.market,
 );
 
 export default function SundayMarketPage() {
@@ -23,8 +23,8 @@ export default function SundayMarketPage() {
             <span aria-hidden="true" /> Sundays · In season
           </p>
           <h1>
-            Chowder on
-            <em>12th Street.</em>
+            Astoria Sunday Market.
+            <em>Come for chowder.</em>
           </h1>
           <MarketTodayNotice />
           <p><a href="#hours">Market hours &amp; location</a> · <a href="/contact">Contact</a></p>
@@ -45,7 +45,7 @@ export default function SundayMarketPage() {
           </div>
         </div>
         <figure className="dp-hero-photo dp-hero-photo-market">
-          <img src="/gallery/chowder-stand.webp" alt="Chef Casey at the Driftline clam chowder stand" />
+          <img src="/gallery/chowder-stand.webp" srcSet="/gallery/chowder-stand-sm.webp 640w, /gallery/chowder-stand.webp 1400w" sizes="(max-width:850px) 100vw, 50vw" width={1400} height={1050} fetchPriority="high" decoding="async" alt="Chef Casey at the Driftline clam chowder stand" />
         </figure>
       </section>
 

@@ -1,4 +1,4 @@
-import { smallImage } from "./site-config";
+import { staticPhotoSource } from "./public-photo-sizes";
 
 type Photo = { src: string; alt: string; caption?: string; credit?: string };
 
@@ -8,7 +8,7 @@ export default function PhotoStrip({ photos, label }: { photos: Photo[]; label: 
     <section className="dp-photo-strip" aria-label={label}>
       {photos.map((photo) => (
         <figure key={photo.src}>
-          <img src={smallImage(photo.src)} alt={photo.alt} loading="lazy" decoding="async" />
+          <img {...(staticPhotoSource(photo.src) ?? { src: photo.src })} sizes="auto, (max-width:760px) 72vw, 25vw" alt={photo.alt} loading="lazy" decoding="async" />
           {photo.caption ? <figcaption>{photo.caption}{photo.credit?<small className="photo-strip-credit">Photo inspiration · {photo.credit}</small>:null}</figcaption> : null}
         </figure>
       ))}

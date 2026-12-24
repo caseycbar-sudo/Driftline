@@ -22,7 +22,7 @@ const anchor = <span aria-hidden="true">↓</span>;
 const noDash = (s:string) => s.replace(/\s*\u2014\s*/g,", ");
 
 function photo(src:string,alt:string,hero=false) {
-  return <img src={src+'.webp'} srcSet={src+'-sm.webp 640w, '+src+'.webp '+(hero?'1400w':'1050w')} sizes={hero?"(min-width: 820px) 52vw, 100vw":"(min-width: 820px) 32vw, 95vw"} alt={alt} loading={hero?'eager':'lazy'} fetchPriority={hero?"high":"auto"} decoding="async"/>;
+  return <img src={src+'.webp'} srcSet={src+'-sm.webp 640w, '+src+'.webp '+(hero?'1400w':'1050w')} sizes={hero?"(min-width: 820px) 52vw, 100vw":"(min-width: 820px) 32vw, 95vw"} width={hero?1400:1050} height={hero?1120:1400} alt={alt} loading={hero?'eager':'lazy'} fetchPriority={hero?"high":"auto"} decoding="async"/>;
 }
 
 export default function Kitchen({dishes}:{dishes:Dish[]}) {
@@ -89,8 +89,8 @@ export default function Kitchen({dishes}:{dishes:Dish[]}) {
  return <main className="kitchen">
    <SiteHeader current="/meal-prep"/>
    <section className="k-hero" aria-labelledby="k-title">
-     <div className="k-hero-copy"><div className="k-label"><i/> Driftline · In-home meal prep</div><h1 id="k-title">What’s for<br/><em>dinner?</em></h1>
-       <p>I’m Casey. Together we plan the meals, then your Driftline chef shops, cooks in your kitchen, stocks the fridge and cleans up. Dinner without the dishes in the sink.</p>
+     <div className="k-hero-copy"><div className="k-label"><i/> Astoria &amp; Warrenton, Oregon</div><h1 id="k-title">In-home meal prep.<br/><em>Dinner’s sorted.</em></h1>
+       <p>I’m Casey. We plan your weekly meals together, then your Driftline chef shops, cooks in your home kitchen, stocks the fridge and cleans up. Dinner without the dishes in the sink.</p>
        <div className="k-actions"><a className="k-btn" href="/contact?about=weekly#message">Talk to Casey {arrow}</a><a className="k-link" href="#menu">See what we cook {anchor}</a></div>
        <div className="k-hero-foot"><strong>From {dollars(quoteBookedMealPrep(2,2)!.totalCents)} per visit, plus groceries</strong><span>Two meals for two people · Groceries at receipt cost</span></div>
      </div>

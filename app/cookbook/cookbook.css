@@ -886,3 +886,6 @@ button.open-recipe {
  .recipe-detail.open{height:100vh;height:100dvh;max-height:100dvh;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:env(safe-area-inset-bottom)}
  .detail-close{top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right))}
 }
+
+.cookbook .book-collections{padding:12px 5vw 0}
+.cookbook .book-collections a{color:#122e3c;text-decoration:underline;text-underline-offset:3px;font-size:14px;display:inline-flex;align-items:center;min-height:44px}

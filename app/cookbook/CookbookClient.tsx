@@ -19,7 +19,7 @@ const signInHere = () => `/signin?return_to=${encodeURIComponent(window.location
 const HERO: Record<CookbookSide, { kicker: string; title: [string, string]; lede: string; choose: string; chosen: string; countLabel: string }> = {
   "meal-prep": {
     kicker: "WEEKLY MEAL PREP",
-    title: ["What sounds good", "this week?"],
+    title: ["Weekly meal prep", "menu ideas."],
     lede: "Save dishes you'd like Casey to cook. Open a recipe to see the ingredients and allergens. No account needed.",
     choose: "Add to my food ideas",
     chosen: "On my list ✓",
@@ -27,7 +27,7 @@ const HERO: Record<CookbookSide, { kicker: string; title: [string, string]; lede
   },
   "private-chef": {
     kicker: "PRIVATE CHEF DINNERS",
-    title: ["What sounds good", "for dinner?"],
+    title: ["Private chef", "dinner menu ideas."],
     lede: "Save dishes you'd love at your dinner. See ingredients, allergens and recipes. No date or account needed.",
     choose: "Add to my food ideas",
     chosen: "On my list ✓",
@@ -251,7 +251,7 @@ export default function CookbookClient({
           </div>
         </div>
         <div className="book-photo-wrap">
-          <img src={side==="meal-prep"?"/cookbook/mp/baked-falafel-bowls-with-herbed-rice-and-roasted-vegetables.webp":"/cookbook/pc/steamed-clams-in-garlic-white-wine-butter-with-grilled-bread.webp"} srcSet={side==="meal-prep"?"/cookbook/mp/baked-falafel-bowls-with-herbed-rice-and-roasted-vegetables-sm.webp 640w, /cookbook/mp/baked-falafel-bowls-with-herbed-rice-and-roasted-vegetables.webp 1280w":"/cookbook/pc/steamed-clams-in-garlic-white-wine-butter-with-grilled-bread-sm.webp 640w, /cookbook/pc/steamed-clams-in-garlic-white-wine-butter-with-grilled-bread.webp 1400w"} sizes="(max-width:650px) 100vw, 45vw" alt={side==="meal-prep"?"Four boxes of falafel, herbed rice and vegetables":"Steamed clams in a pan with grilled bread"} loading="eager" decoding="async"/>
+          <img src={side==="meal-prep"?"/cookbook/mp/baked-falafel-bowls-with-herbed-rice-and-roasted-vegetables.webp":"/cookbook/pc/steamed-clams-in-garlic-white-wine-butter-with-grilled-bread.webp"} srcSet={side==="meal-prep"?"/cookbook/mp/baked-falafel-bowls-with-herbed-rice-and-roasted-vegetables-sm.webp 640w, /cookbook/mp/baked-falafel-bowls-with-herbed-rice-and-roasted-vegetables.webp 1400w":"/cookbook/pc/steamed-clams-in-garlic-white-wine-butter-with-grilled-bread-sm.webp 640w, /cookbook/pc/steamed-clams-in-garlic-white-wine-butter-with-grilled-bread.webp 1400w"} sizes="(max-width:650px) 100vw, 45vw" width={1400} height={1050} alt={side==="meal-prep"?"Four boxes of falafel, herbed rice and vegetables":"Steamed clams in a pan with grilled bread"} loading="eager" fetchPriority="high" decoding="async"/>
           <span className="book-photo-credit">{side==="meal-prep"?"Menu inspiration · Ella Olsson / Pexels":"Menu inspiration · Nadin Sh / Pexels"}</span>
           <aside aria-label="Cookbook facts">
             <strong>{sideRecipes.length}</strong><span>{side==="meal-prep"?"recipes":"dishes"}</span>
@@ -261,6 +261,9 @@ export default function CookbookClient({
         </div>
       </section>
 
+      <nav className="book-collections" aria-label="Driftline cookbook collections">
+        {side==="meal-prep"?<a href="/cookbook?side=private-chef">Browse private chef dinner menus ↗</a>:<a href="/cookbook">Browse weekly meal prep menus ↗</a>}
+      </nav>
       <div className="book-ideas-wrap"><FoodIdeas topic={side==="meal-prep"?"weekly":"dinner"}/></div>
       <section className="book-tools">
         <label>
@@ -268,7 +271,7 @@ export default function CookbookClient({
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by dish, ingredient, or diet…" aria-label="Search recipes" />
         </label>
         <div>
-          {["All", ...sideInfo.categories].map((c) => (
+          {[...new Set(["All", ...sideInfo.categories])].map((c) => (
             <button key={c} className={category === c ? "active" : ""} onClick={() => setCategory(c)}>
               {c}
             </button>
@@ -282,7 +285,7 @@ export default function CookbookClient({
       <div className="book-layout">
         <section className="recipe-gallery">
           {filtered.length === 0 ? <p className="book-empty">No dishes match that search yet.</p> : null}
-          {filtered.map((r, index) => (
+          {filtered.map((r) => (
             <article
               key={r.id}
               className={selected.id === r.id ? "active" : ""}
@@ -299,7 +302,7 @@ export default function CookbookClient({
               >
                 {picked.has(r.id) ? "✓ Added" : "+ Add idea"}
               </button>
-              <DishPhoto src={r.image ? smallImage(r.image) : ""} alt={r.title} label={r.category} loading={index < 4 ? "eager" : "lazy"} />
+              <DishPhoto src={r.image ? smallImage(r.image) : ""} alt={r.title} label={r.category} loading="lazy" />
               <div>
                 <small>{r.category}</small>
                 <h2>{r.title}</h2>
@@ -308,7 +311,7 @@ export default function CookbookClient({
                   {r.active} min active · {r.total} min total
                 </p>
                 <span>
-                  {[...r.dietary, ...r.tags].slice(0, 2).map((t) => (
+                  {[...new Set([...r.dietary, ...r.tags])].slice(0, 2).map((t) => (
                     <i key={t}>{t}</i>
                   ))}
                 </span>
@@ -338,7 +341,7 @@ export default function CookbookClient({
             ×
           </button>
           <div className="detail-photo">
-            <DishPhoto src={selected.image} alt={selected.title} label={selected.category} />
+            <DishPhoto src={selected.image} alt={selected.title} label={selected.category} loading="lazy" />
             {!selected.image ? null : credit.source === "Driftline" ? (
               <span>PHOTO BY CHEF CASEY</span>
             ) : (

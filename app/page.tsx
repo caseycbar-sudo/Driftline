@@ -5,7 +5,8 @@ import FoodMosaic from "./FoodMosaic";
 import "./home.css";
 import "./coast-edition.css";
 import "./conversation.css";
-import { CONTACT_EMAIL, SITE_ORIGIN, pageMetadata, smallImage } from "./site-config";
+import { pageMetadata, smallImage } from "./site-config";
+import { organizationJsonLd, serializeJsonLd } from "./seo-schema";
 import { MarketHeroLink } from "./MarketStatus";
 import ReviewsShowcase from "./ReviewsShowcase";
 import { getPricing } from "../db/pricing";
@@ -13,13 +14,14 @@ import { dollars, quoteMealPrepService } from "./pricing-core";
 
 export const metadata: Metadata = pageMetadata(
   "/",
-  "Driftline Provisions · Private Chef & Private Events in Astoria, Oregon",
-  "Private chef dinners, private events, and weekly in-home meal prep from Chef Casey Barella on Oregon's North Coast. Home of award-winning clam chowder at the Astoria Sunday Market.",
+  "Private Chef & In-Home Meal Prep in Astoria, OR | Driftline",
+  "Chef Casey Barella offers in-home meal prep and private chef dinners in Astoria, Warrenton and Oregon’s North Coast. Talk with Casey about menus and dates.",
 );
 
 const services = [
   {
     id: "private-chef",
+    imageWidth: 640, imageHeight: 427,
     kicker: "Special occasions",
     title: "Private Chef Dinners",
     body: "Multi-course dinners cooked in your home kitchen for you and your invited, non-paying guests. Menus built around what the coast is giving us that week.",
@@ -32,6 +34,7 @@ const services = [
   },
   {
     id: "catering",
+    imageWidth: 640, imageHeight: 426,
     kicker: "Gatherings",
     title: "Private Events",
     body: "Birthdays, rehearsal dinners, and coastal get-togethers in your home. We design the menu with you and cook for you and your invited, non-paying guests. Ask us about the location before booking.",
@@ -44,6 +47,7 @@ const services = [
   },
   {
     id: "meal-prep",
+    imageWidth: 640, imageHeight: 360,
     kicker: "In your kitchen",
     title: "Weekly Meal Prep",
     body: "A chef comes to your home, cooks a week of meals in your kitchen, portions and labels everything, and leaves the kitchen clean. Groceries at actual cost.",
@@ -55,23 +59,6 @@ const services = [
     cta: "See how it works",
   },
 ];
-
-/** Business details in the format search engines read (shown in Google's business panels). */
-const businessJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "LocalBusiness",
-  "@id": `${SITE_ORIGIN}/#business`,
-  name: "Driftline Provisions",
-  description:
-    "Private chef dinners, small-scale private events, and weekly in-home meal prep on Oregon's North Coast, plus award-winning clam chowder at the Astoria Sunday Market.",
-  url: SITE_ORIGIN,
-  email: CONTACT_EMAIL,
-  image: `${SITE_ORIGIN}/gallery/scallops.webp`,
-  logo: `${SITE_ORIGIN}/brand/driftline-logo-reversed.png`,
-  address: { "@type": "PostalAddress", addressLocality: "Astoria", addressRegion: "OR", addressCountry: "US" },
-  areaServed: ["Astoria, OR", "Warrenton, OR", "Gearhart, OR", "Seaside, OR", "Cannon Beach, OR"],
-  founder: { "@type": "Person", name: "Casey Barella", jobTitle: "Chef" },
-};
 
 // Prices come from the owner dashboard, so render per request.
 export const dynamic = "force-dynamic";
@@ -89,7 +76,7 @@ export default async function Home() {
     <main className="dp coast-edition cv-home">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(businessJsonLd).replace(/</g, "\\u003c") }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationJsonLd) }}
       />
       <SiteHeader />
 
@@ -97,14 +84,14 @@ export default async function Home() {
       <section className="dp-hero" id="top">
         <div className="dp-hero-copy">
           <p className="dp-eyebrow">
-            <span aria-hidden="true" /> Astoria, Oregon · Chef Casey Barella
+            <span aria-hidden="true" /> Astoria, Oregon · Personal chef Casey Barella
           </p>
           <h1>
-            Come hungry.
-            <em>I’ll cook.</em>
+            Your personal chef.
+            <em>At your place.</em>
           </h1>
           <p className="dp-lede">
-            I’m Chef Casey. My team and I come to your kitchen, cook the food you love and clean up afterward. Whether it’s a Tuesday or a big night, we’ll take care of dinner.
+            I’m Chef Casey. My team and I offer in-home meal prep and private chef dinners in Astoria, Warrenton and along the North Coast. We cook the food you love in your kitchen and clean up afterward.
           </p>
           <nav className="cv-ways" aria-label="How can Casey help?">
             <span>What brings you here?</span>
@@ -114,7 +101,7 @@ export default async function Home() {
           </nav>
         </div>
         <figure className="dp-hero-photo cv-food-hero">
-          <img src="/cookbook/pc/lemon-herb-roast-chicken-with-pan-jus.webp" srcSet="/cookbook/pc/lemon-herb-roast-chicken-with-pan-jus-sm.webp 640w, /cookbook/pc/lemon-herb-roast-chicken-with-pan-jus.webp 1400w" sizes="(max-width:850px) 100vw, 49vw" alt="Golden roast chicken with potatoes and fresh herbs in a serving bowl" fetchPriority="high" decoding="async"/>
+          <img src="/cookbook/pc/lemon-herb-roast-chicken-with-pan-jus.webp" srcSet="/cookbook/pc/lemon-herb-roast-chicken-with-pan-jus-sm.webp 640w, /cookbook/pc/lemon-herb-roast-chicken-with-pan-jus.webp 1400w" sizes="(max-width:850px) 100vw, 49vw" width={1400} height={873} alt="Golden roast chicken with potatoes and fresh herbs in a serving bowl" fetchPriority="high" decoding="async"/>
           <figcaption><strong>From the cookbook: roast chicken</strong><span>Menu inspiration · Cleireny / Pexels</span></figcaption>
         </figure>
       </section>
@@ -144,7 +131,7 @@ export default async function Home() {
           {ordered.map((service, i) => (
             <article className="dp-service" key={service.id}>
               <a href={service.href} className="dp-service-img" tabIndex={-1} aria-hidden="true">
-                <img src={smallImage(service.image)} alt="" loading="lazy" decoding="async" />
+                <img src={smallImage(service.image)} width={service.imageWidth} height={service.imageHeight} alt="" loading="lazy" decoding="async" />
                 <span>0{i + 1}</span>
               </a>
               <div className="dp-service-body">
@@ -167,7 +154,7 @@ export default async function Home() {
       {/* SUNDAY MARKET */}
       <section className="dp-market">
         <figure>
-          <img src="/gallery/chowder-stand.webp" alt="Chef Casey at the Driftline clam chowder stand" loading="lazy" />
+          <img src="/gallery/chowder-stand.webp" srcSet="/gallery/chowder-stand-sm.webp 640w, /gallery/chowder-stand.webp 1400w" sizes="(max-width:850px) 100vw, 50vw" width={1400} height={1050} alt="Chef Casey at the Driftline clam chowder stand" loading="lazy" decoding="async" />
         </figure>
         <div className="dp-market-copy">
           <p className="dp-eyebrow dp-eyebrow-light">
@@ -193,7 +180,7 @@ export default async function Home() {
       {/* STORY TEASER */}
       <section className="dp-section dp-story cv-home-story">
         <figure className="dp-chef-portrait">
-          <img src="/gallery/chef-casey.webp" srcSet="/gallery/chef-casey-sm.webp 640w, /gallery/chef-casey.webp 1050w" sizes="(max-width:850px) 100vw, 44vw" alt="Chef Casey Barella stirring a pot in a home kitchen" loading="lazy" decoding="async"/>
+          <img src="/gallery/chef-casey.webp" srcSet="/gallery/chef-casey-sm.webp 640w, /gallery/chef-casey.webp 1050w" sizes="(max-width:850px) 100vw, 44vw" width={1050} height={1400} alt="Chef Casey Barella stirring a pot in a home kitchen" loading="lazy" decoding="async"/>
           <figcaption>Chef Casey Barella at work</figcaption>
         </figure>
         <div className="dp-story-copy">

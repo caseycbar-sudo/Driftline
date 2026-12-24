@@ -1,4 +1,4 @@
-import {smallImage} from "./site-config";
+import {staticPhotoSource} from "./public-photo-sizes";
 import "./food-mosaic.css";
 
 type Tile={src:string;alt:string;recipe?:number;href?:string;linkText?:string};
@@ -34,7 +34,11 @@ export default function FoodMosaic({variant,availableRecipeIds}:{variant:"weekly
      const linked=p.recipe!==undefined&&(!availableRecipeIds||availableRecipeIds.includes(p.recipe));
      const href=linked?"/cookbook?side=meal-prep&recipe="+p.recipe+"#recipe-detail":p.href;
      const label=linked?"See the recipe":p.linkText;
-     const img=<img src={i===0?p.src:smallImage(p.src)} srcSet={smallImage(p.src)+" 640w, "+p.src+" 1280w"} sizes={i===0?"(max-width:650px) 100vw, 50vw":"(max-width:650px) 50vw, 25vw"} alt={p.alt} loading="lazy" decoding="async"/>;
+     const source=staticPhotoSource(p.src);
+     const sizes=i===0
+       ? `auto, (max-width:650px) 100vw, ${weekly?"53vw":"39vw"}`
+       : `auto, (max-width:650px) 50vw, ${weekly?"27vw":"31vw"}`;
+     const img=<img {...(source ?? {src:p.src})} sizes={source?sizes:undefined} alt={p.alt} loading="lazy" decoding="async"/>;
      return <figure className={"food-tile-"+i} key={p.src}>{href?<a href={href} aria-label={p.alt+": "+label}>{img}<figcaption>{label} <span aria-hidden="true">↗</span></figcaption></a>:img}</figure>
    })}</div>
    {weekly?<p className="food-mosaic-credit">Meal prep inspiration · Photo credits: Justin Doherty, IARA MELO &amp; Ella Olsson on Pexels; Leanna Myers &amp; Ello on Unsplash.</p>:null}
