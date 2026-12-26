@@ -9,6 +9,7 @@ import { homeForRole } from "../staff-access";
 import { redirect } from "next/navigation";
 import "./chef-login.css";
 import BrandLogo from "../BrandLogo";
+import {PUBLIC_CHEF_APPLICATIONS_OPEN} from "../release-gates";
 export const dynamic = "force-dynamic";
 export default async function ChefLogin() {
   const user = await getUser();
@@ -34,14 +35,12 @@ export default async function ChefLogin() {
           </p>
           <ol>
             <li>
-              Ask a Driftline administrator to open <b>People</b> in the Admin
-              workspace.
+              {PUBLIC_CHEF_APPLICATIONS_OPEN ? <>If you have not applied, <Link href="/join-the-team">join the team</Link>. If you already applied, wait for the owner to contact you.</> : <>Contact the Driftline owner about your staff access.</>}
             </li>
             <li>
-              The administrator adds this exact email and selects the{" "}
-              <b>Chef</b> role.
+              Once onboarding is complete, the administrator activates your exact email in <b>Staff</b>.
             </li>
-            <li>Return here and sign in again to open your schedule.</li>
+            <li>Return here and sign in again to open your schedule, if your staff access is active.</li>
           </ol>
           <div>
             <a
@@ -68,12 +67,13 @@ export default async function ChefLogin() {
         <a className="chef-login-primary" href={signInPath("/chef")}>
           Sign in as a chef →
         </a>
+        {PUBLIC_CHEF_APPLICATIONS_OPEN?<p>Interested in working with Driftline? <Link href="/join-the-team">Send a chef application</Link>. An application does not grant staff access or confirm a job.</p>:null}
         <div className="chef-login-steps">
           <article>
             <b>1</b>
             <span>
               <strong>Get approved</strong>
-              <small>An admin adds your exact email under People.</small>
+              <small>Complete the owner’s onboarding steps. Staff access is a separate approval.</small>
             </span>
           </article>
           <article>

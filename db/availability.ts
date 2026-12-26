@@ -34,15 +34,17 @@ export async function unavailableBetween(fromDate: string, toDate: string, ignor
   const [blocked, visits, staff] = await Promise.all([
     db.prepare("SELECT date FROM blocked_dates WHERE date >= ? AND date <= ?").bind(fromDate, toDate).all<{ date: string }>(),
     db
-      .prepare("SELECT service_date FROM schedule_events WHERE service_date >= ? AND service_date <= ? AND status != 'cancelled' AND chef_response != 'declined' AND (? = 0 OR request_id != ?)")
+      .prepare("SELECT service_date, chef_email FROM schedule_events WHERE service_date >= ? AND service_date <= ? AND status != 'cancelled' AND chef_response != 'declined' AND (? = 0 OR request_id != ?)")
       .bind(fromDate, toDate, ignoreRequestId, ignoreRequestId)
-      .all<{ service_date: string }>(),
+      .all<{ service_date: string; chef_email: string }>(),
     listStaff(),
   ]);
-  const chefs = staff.filter((s) => s.role === "chef" && s.status === "active").length;
+  const active = new Set(staff.filter((s) => s.role === "chef" && s.status === "active").map(s=>s.email.toLowerCase()));
+  const assigned = new Map<string,string>();
+  for(const v of visits.results){const email=String(v.chef_email??"").toLowerCase();if(active.has(email))assigned.set(String(v.service_date)+"|"+email,String(v.service_date));}
   return unavailableDates(
     blocked.results.map((r) => String(r.date)),
-    visits.results.map((r) => String(r.service_date)),
-    chefs,
+    [...assigned.values()],
+    active.size,
   );
 }

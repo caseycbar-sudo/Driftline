@@ -69,3 +69,13 @@ export function bookedMealPrepCharge(packageName: string, priceCents: number, gr
 export function matchesVisitCharge(payment: { serviceCents: number; groceryCents: number; amountCents: number }, expected: { serviceCents: number; groceryCents: number }) {
   return payment.serviceCents === expected.serviceCents && payment.groceryCents === expected.groceryCents && payment.amountCents === expected.serviceCents + expected.groceryCents;
 }
+
+/** Provider identity and exact money must match the frozen billing attempt; missing data is not proof of payment. */
+export function squareMoneyMatches(value:{amount:number;currency:string}|undefined,amountCents:number){return Boolean(value&&Number.isSafeInteger(value.amount)&&value.amount===amountCents&&value.currency==="USD")}
+export type SettlementPayment={id:string;status:string;location_id?:string;customer_id?:string;reference_id?:string;order_id?:string;amount_money?:{amount:number;currency:string};total_money?:{amount:number;currency:string}};
+export function verifiedSquareCharge(p:SettlementPayment|undefined,expected:{locationId:string;customerId:string;referenceId:string;amountCents:number;paymentId?:string}){
+  return Boolean(p?.id&&expected.locationId&&expected.customerId&&p.location_id===expected.locationId&&p.customer_id===expected.customerId&&p.reference_id===expected.referenceId&&(!expected.paymentId||p.id===expected.paymentId)&&squareMoneyMatches(p.amount_money,expected.amountCents)&&squareMoneyMatches(p.total_money,expected.amountCents));
+}
+export function verifiedSquareOrderPayment(p:SettlementPayment|undefined,expected:{locationId:string;orderId:string;paymentId:string;amountCents:number}){
+  return Boolean(p?.id&&expected.locationId&&expected.orderId&&expected.paymentId&&p.id===expected.paymentId&&p.order_id===expected.orderId&&p.location_id===expected.locationId&&squareMoneyMatches(p.amount_money,expected.amountCents)&&squareMoneyMatches(p.total_money,expected.amountCents));
+}

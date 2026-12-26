@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getStaffUser, requireStaffRole } from "../../../staff-auth";
 import { isCrossSiteRequest } from "../../../auth-core";
-import { acceptRequestVisit, getEvent, listEvents, patchEvent, setChefEventStatus, setChefResponse } from "../../../../db/schedule";
-import { getRequestForEvent, patchRequest } from "../../../../db/requests";
+import { acceptRequestVisit, getEvent, listEvents, changeChefAssignment, toggleVisitWork } from "../../../../db/schedule";
+import { getRequestForEvent } from "../../../../db/requests";
 import { notifyChefCantMakeIt, notifyChefDeclined, notifyChefRunningLate, notifyConfirmed } from "../../../request-emails";
 import { PORTIONS_PER_DISH_PER_PERSON, chefMaySeeAddress } from "../../../request-core";
 import { addMileage, listTimeEntries, toggleTimeEntry } from "../../../../db/timecards";
@@ -14,6 +14,7 @@ import { getCookbook } from "../../../../db/cookbook";
 import { findPackage, menuPeopleFromName, bookedMealPrepFromName } from "../../../pricing-core";
 import { isRealDate, mapsLink, telLink } from "../../../schedule-core";
 import { oregonToday } from "../../../oregon-time";
+import { needsPrivateScope, pendingVisitWork } from "../../../chef-pending-scope";
 
 export const dynamic = "force-dynamic";
 const allowed = new Set(["day", "break", "shopping", "job"]);
@@ -43,6 +44,7 @@ export async function GET(request: Request) {
 
   const events = await Promise.all(
     rawEvents.map(async (event) => {
+      if(needsPrivateScope(event))return pendingVisitWork(event,recipes.map(recipe=>recipe.title));
       const customer = event.customerEmail ? await getCustomer(event.customerEmail) : null;
       const pantry = event.customerEmail ? await listPantry(event.customerEmail).catch(() => []) : [];
       const plan = event.customerEmail ? await getMealPlan(event.customerEmail) : { customRecipes: [] };
@@ -107,11 +109,12 @@ export async function GET(request: Request) {
       const phone = active ? customer?.phone || event.contactPhone : "";
       // Chefs see what they need to cook and get in, never the customer's price or account email.
       // The raw address only reaches the phone through visit.address below, which respects addressHeld.
-      const { priceCents: _p, customerEmail: _e, receiptKey: _r, inquiryId: _i, accessNotes: _a, contactPhone: _c, address: _addr, ...shown } = event;
+      const { priceCents: _p, customerEmail: _e, receiptKey: _r, inquiryId: _i, accessNotes: _a, contactPhone: _c, address: _addr, notes: _notes, ...shown } = event;
       return {
         ...shown,
+        notes: active ? event.notes : "",
         dishDetails,
-        pantry: pantry.map((item) => ({ itemKey: item.itemKey, name: item.name, note: item.note })),
+        pantry: active ? pantry.map((item) => ({ itemKey: item.itemKey, name: item.name, note: item.note })) : [],
         portionsPerDish,
         entreePortions: serviceQuote ? event.dishes.filter(title => recipes.find(r => r.title === title)?.category.toLowerCase() !== "desserts").length * serviceQuote.people : undefined,
         dessertPortions: serviceQuote ? event.dishes.filter(title => recipes.find(r => r.title === title)?.category.toLowerCase() === "desserts").length * serviceQuote.people : undefined,
@@ -124,7 +127,7 @@ export async function GET(request: Request) {
           phone,
           telUrl: telLink(phone),
           accessNotes: active ? [event.accessNotes, customer?.accessNotes].filter(Boolean).join("\n") : "",
-          kitchenNotes: customer?.kitchenNotes ?? "",
+          kitchenNotes: active ? customer?.kitchenNotes ?? "" : "",
         },
         customer: customer
           ? {
@@ -167,7 +170,9 @@ export async function POST(request: Request) {
   if (action === "late") {
     const v = await getEvent(Math.max(0, Number(body.eventId) || 0));
     if (!v || v.chefEmail.toLowerCase() !== user.email.toLowerCase()) return NextResponse.json({ error: "This job is not assigned to you" }, { status: 403 });
-    if (v.status === "cancelled" || v.status === "completed" || v.chefResponse === "pending") return NextResponse.json({ error: "You can only send this for a visit you have accepted that is not finished." }, { status: 409 });
+    if(body.expectedUpdatedAt!==undefined&&body.expectedUpdatedAt!==v.updatedAt)return NextResponse.json({error:"This visit changed. Refresh and try again."},{status:409});
+    if (v.status === "cancelled" || v.status === "completed" || v.chefResponse !== "accepted") return NextResponse.json({ error: "You can only send this for a visit you have accepted that is not finished." }, { status: 409 });
+    if(v.serviceDate!==oregonToday())return NextResponse.json({error:"Running-late alerts are for today’s visits only."},{status:409});
     const minutes = [15, 30, 45, 60].includes(Number(body.minutes)) ? Number(body.minutes) : 0;
     if (!minutes) return NextResponse.json({ error: "Choose how late you will be." }, { status: 400 });
     const r = await getRequestForEvent(v.id);
@@ -179,26 +184,25 @@ export async function POST(request: Request) {
   if (action === "cantmake") {
     const v = await getEvent(Math.max(0, Number(body.eventId) || 0));
     if (!v || v.chefEmail.toLowerCase() !== user.email.toLowerCase()) return NextResponse.json({ error: "This job is not assigned to you" }, { status: 403 });
+    if(body.expectedUpdatedAt!==undefined&&body.expectedUpdatedAt!==v.updatedAt)return NextResponse.json({error:"This visit changed. Refresh and try again."},{status:409});
     if (v.chefResponse !== "accepted" || !["scheduled", "confirmed"].includes(v.status)) {
       return NextResponse.json({ error: "You can only drop a visit you accepted that has not started. If you are already at the house, call Casey." }, { status: 409 });
     }
     const reason = String(body.reason || "").trim().slice(0, 300);
-    // Email first, while the chef's name is still on the visit; then free their calendar.
+    const r=await getRequestForEvent(v.id);
+    if(!(await changeChefAssignment(v,r,null)))return NextResponse.json({error:"This visit changed. Refresh and try again."},{status:409});
     await notifyChefCantMakeIt(v, reason);
-    await setChefResponse(v.id, "declined");
-    await patchEvent(v.id, { chef: "Unassigned", chefEmail: "" });
-    const r = await getRequestForEvent(v.id);
-    if (r && r.status === "scheduled") await patchRequest(r.id, { status: "awaiting_chef" });
     return NextResponse.json({ ok: true });
   }
   if (action === "respond") {
     const v = await getEvent(Math.max(0, Number(body.eventId) || 0));
     if (!v || v.chefEmail.toLowerCase() !== user.email.toLowerCase()) return NextResponse.json({ error: "This job is not assigned to you" }, { status: 403 });
+    if(body.expectedUpdatedAt!==undefined&&body.expectedUpdatedAt!==v.updatedAt)return NextResponse.json({error:"This visit changed. Refresh and try again."},{status:409});
     if (v.chefResponse !== "pending" || v.status === "cancelled" || v.status === "completed") return NextResponse.json({ error: "There's nothing to answer on this visit." }, { status: 409 });
     const r = await getRequestForEvent(v.id);
     const c = r ? await getCustomer(r.customerEmail) : null;
     if (body.response === "accept") {
-      const accepted = r ? await acceptRequestVisit(v, r) : await setChefResponse(v.id, "accepted", v.updatedAt);
+      const accepted = await acceptRequestVisit(v,r);
       if (!accepted) return NextResponse.json({ error: "This visit changed. Refresh and try again." }, { status: 409 });
       if (r) {
         await notifyConfirmed(v, r, { name: c?.fullName || r.customerEmail, email: r.customerEmail, phone: c?.phone ?? "" });
@@ -206,10 +210,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, response: "accepted" });
     }
     if (body.response === "decline") {
-      // Email first, while the chef's name is still on the visit; then free their calendar.
+      if(!(await changeChefAssignment(v,r,null)))return NextResponse.json({error:"This visit changed. Refresh and try again."},{status:409});
       await notifyChefDeclined(v);
-      await setChefResponse(v.id, "declined");
-      await patchEvent(v.id, { chef: "Unassigned", chefEmail: "" });
       return NextResponse.json({ ok: true, response: "declined" });
     }
     return NextResponse.json({ error: "Accept or decline." }, { status: 400 });
@@ -217,24 +219,27 @@ export async function POST(request: Request) {
   const activityType = String(body.activityType || ""),
     eventId = Math.max(0, Number(body.scheduleEventId) || 0);
   if (action !== "toggle" || !allowed.has(activityType)) return NextResponse.json({ error: "Invalid timecard action" }, { status: 400 });
+  if (["job","shopping"].includes(activityType) && !eventId) return NextResponse.json({error:"Choose an assigned visit first."},{status:400});
   let label = String(body.label || activityType).trim().slice(0, 160);
   if (eventId) {
     const event = await getEvent(eventId);
     if (!event || event.chefEmail.toLowerCase() !== user.email.toLowerCase())
       return NextResponse.json({ error: "This job is not assigned to you" }, { status: 403 });
+    if(body.expectedUpdatedAt!==undefined&&body.expectedUpdatedAt!==event.updatedAt)return NextResponse.json({error:"This visit changed. Refresh and try again."},{status:409});
+    if(event.chefResponse!=="accepted")return NextResponse.json({error:"Accept this visit before starting work."},{status:409});
     if (event.status === "completed" || event.status === "cancelled")
       return NextResponse.json({ error: `This visit is already ${event.status}.` }, { status: 409 });
+    if(activityType==="job"&&event.serviceDate>oregonToday())return NextResponse.json({error:"Start the visit on its scheduled day."},{status:409});
     if (activityType === "job" && event.status === "in-progress")
       return NextResponse.json(
         { error: "Dish photos, a clean-kitchen photo, and the cleanup checklist are required to complete this visit" },
         { status: 409 },
       );
     label = `${event.household} · ${activityType}`;
-    // Starting a shopping trip moves the visit to "shopping"; finishing it leaves it
-    // there until the chef starts the job, rather than resetting it to "confirmed".
-    if (activityType === "shopping" && event.status !== "shopping")
-      await setChefEventStatus(eventId, user.email, "shopping", ["scheduled", "confirmed"]);
-    if (activityType === "job") await setChefEventStatus(eventId, user.email, "in-progress", ["scheduled", "confirmed", "shopping"]);
+    if(activityType!=="shopping"&&activityType!=="job")return NextResponse.json({error:"Day and break timers are not tied to a visit."},{status:400});
+    const result=await toggleVisitWork(event,user.email,activityType,label);
+    if(!result)return NextResponse.json({error:"The visit changed, or a shopping timer must be closed before cooking. Refresh and try again."},{status:409});
+    return NextResponse.json(result);
   }
   return NextResponse.json(await toggleTimeEntry(user.email, activityType, label, eventId));
 }

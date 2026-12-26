@@ -1,0 +1,15 @@
+.chef-apply-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,6vw,98px);max-width:1280px;margin:auto;padding:clamp(42px,7vw,100px) clamp(20px,5vw,72px);color:#122e3c}
+.chef-apply-intro h1{font-size:clamp(48px,6vw,86px);line-height:.99;margin:16px 0 24px;color:#122e3c;font-family:Georgia,serif;font-weight:400}.chef-apply-layout h2{font:400 clamp(31px,4vw,48px)/1.06 Georgia,serif;margin:12px 0 18px}
+.chef-apply-kicker{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#45626d}
+.chef-apply-layout p{line-height:1.6}.chef-apply-intro figure{margin:24px 0}.chef-apply-intro img{width:100%;height:clamp(250px,32vw,430px);object-fit:cover;object-position:50% 30%}.chef-apply-intro figcaption{font-size:13px;color:#455f6b;margin-top:7px}
+.chef-apply-paper{padding:clamp(20px,3vw,36px);background:#fff;border:1px solid #b8c8cf;align-self:start}
+.chef-apply-form{display:grid;gap:16px;margin-top:22px}.chef-apply-form label{display:grid;gap:7px;font-weight:650;font-size:15px;line-height:1.45}
+.chef-apply-form input:not([type=checkbox]),.chef-apply-form textarea{min-height:44px;width:100%;box-sizing:border-box;background:white;border:1px solid #879fa8;border-radius:3px;padding:12px;color:#122e3c;font:inherit;font-weight:400}.chef-apply-form textarea{resize:vertical}
+.chef-apply-form .chef-apply-consent{display:flex;align-items:flex-start;gap:12px}.chef-apply-consent input{width:20px;height:20px;flex:none;accent-color:#122e3c}
+.chef-apply-form .chef-apply-privacy{font-size:13px;color:#45626d;margin:0}.chef-apply-form button{background:#122e3c;color:white;border:1px solid #122e3c;padding:15px 20px;font:inherit;font-size:16px;font-weight:700;line-height:1.4;min-height:48px;cursor:pointer}.chef-apply-form button:disabled{opacity:.6;cursor:wait}
+.chef-apply :is(button,input,textarea,a):focus-visible{outline:3px solid #9a6425;outline-offset:3px}.chef-apply-error{color:#842c25;background:#fff2ef;padding:12px;margin:0}
+.chef-apply-receipt{border-left:4px solid #365e5c;padding:20px;background:#edf4f4;color:#122e3c}.chef-apply-receipt h3{font:400 27px/1.2 Georgia,serif;margin:0 0 8px}.chef-apply-receipt a{font-weight:700;color:#122e3c}
+@media(max-width:760px){.chef-apply-layout{grid-template-columns:1fr}.chef-apply-intro img{height:255px}.chef-apply-paper{padding:20px}.chef-apply-intro h1{font-size:clamp(46px,11vw,64px)}}
+
+.chef-apply-jump{display:none}.chef-apply-paper{scroll-margin-top:90px}
+@media(max-width:760px){.chef-apply-jump{display:inline-flex;min-height:48px;align-items:center;justify-content:center;background:#122e3c;color:white!important;padding:10px 16px;font-weight:700;text-decoration:none;border:1px solid #122e3c;border-radius:3px}}

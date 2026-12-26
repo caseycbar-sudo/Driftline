@@ -5,7 +5,7 @@ import { bookedMealPrepFromName, quoteBookedMealPrep, MIN_MEALS, MAX_MEALS, MIN_
 import { effortOf, formatMinutes, planVisit } from "../visit-plan";
 import { buildGroceryList } from "./grocery-list";
 import FredMeyerOrder from "./FredMeyerOrder";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { oregonToday } from "../oregon-time";
 import DishPhoto from "../DishPhoto";
@@ -35,6 +35,8 @@ type EventItem = {
   priceCents: number;
   createdAt: string;
   updatedAt: string;
+  requestId?: number;
+  chefResponse?: string;
 };
 type Conflict = { id: number; household: string; startTime: string; endTime: string };
 type CustomerDish = { key: string; title: string; type: string };
@@ -93,7 +95,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (date: Date) =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
-export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => void }) {
+export default function AdminCalendar({ onOpenPeople, onOpenDispatch }: { onOpenPeople: () => void; onOpenDispatch: () => void }) {
   const [month, setMonth] = useState(
     () => { const [y, m] = oregonToday().split("-").map(Number); return new Date(y, m - 1, 1); },
   );
@@ -114,7 +116,9 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
     [saving, setSaving] = useState(false),
     [formError, setFormError] = useState(""),
     [warning, setWarning] = useState(""),
-    [pricePackages, setPricePackages] = useState<PricePackage[]>([]);
+    [pricePackages, setPricePackages] = useState<PricePackage[]>([]),
+    [refreshTick, setRefreshTick] = useState(0);
+  const choiceSequence=useRef(0);
   const selectedPackage = editing ? bookedMealPrepFromName(editing.packageName) : null;
   const activeChefs = staffChefs.filter(
     (staff) => staff.role === "chef" && staff.status === "active",
@@ -125,8 +129,9 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
     loading = loaded?.range !== range,
     error = loading ? "" : (loaded?.error ?? "");
   useEffect(() => {
-    const answered = (error: string) => setLoaded({ range: `${first}|${last}`, error });
-    fetch(`/api/schedule?start=${first}&end=${last}`)
+    let active = true;
+    const answered = (error: string) => active && setLoaded({ range: `${first}|${last}`, error });
+    fetch(`/api/schedule?start=${first}&end=${last}`, { cache: "no-store" })
       .then(async (response) => {
         if (response.status === 401) {
           window.location.href = "/signin?return_to=%2Fportal";
@@ -137,11 +142,12 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
         return response.json();
       })
       .then((events) => {
-        setEvents(events);
+        if (active) setEvents(events);
         answered("");
       })
       .catch((reason) => answered(reason.message));
-  }, [first, last]);
+    return () => { active=false; };
+  }, [first, last, refreshTick]);
   useEffect(() => {
     fetch("/api/schedule/accounts")
       .then((response) => (response.ok ? response.json() : []))
@@ -251,16 +257,18 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
       // Send only what changed, so this can't undo a chef's progress made meanwhile.
       payload = { id: editing.id };
       for (const key of EDITABLE_FIELDS) {
+        if (original.requestId && key !== "notes") continue;
         if (JSON.stringify(editing[key]) !== JSON.stringify(original[key])) payload[key] = editing[key];
       }
       if (Object.keys(payload).length === 1) {
         setEditing(null);
         return;
       }
+      payload.expectedUpdatedAt = original.updatedAt;
     } else {
       payload = { ...editing, repeatWeeks };
     }
-    if (editing.serviceType === "meal_prep") {
+    if (editing.serviceType === "meal_prep" && !original?.requestId) {
       const quote = bookedMealPrepFromName(editing.packageName);
       const error = validateMealPrepVisit({ ...editing, priceCents: quote?.totalCents ?? 0 }, recipes);
       if (error) { setFormError(error); return; }
@@ -287,7 +295,9 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
         conflicts?: Conflict[] | Record<string, Conflict[]>;
       };
       if (!response.ok) {
-        setFormError(data.error || "Couldn't save. Check your connection and try again.");
+        const clashes = Array.isArray(data.conflicts) ? describeConflicts(data.conflicts) : Object.entries(data.conflicts ?? {}).map(([date, list]) => `${date}: ${describeConflicts(list)}`).join("; ");
+        setFormError((data.error || "Couldn't save. Check your connection and try again.") + (clashes ? ` Conflicts: ${clashes}` : ""));
+        if(response.status===409)setRefreshTick(t=>t+1);
         return;
       }
       const saved = isExisting ? [data.visit!] : data.visits ?? [];
@@ -296,32 +306,27 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
           (a.serviceDate + a.startTime).localeCompare(b.serviceDate + b.startTime),
         ),
       );
-      const clashes = Array.isArray(data.conflicts)
-        ? data.conflicts.length
-          ? describeConflicts(data.conflicts)
-          : ""
-        : Object.entries(data.conflicts ?? {})
-            .map(([date, list]) => `${date}: ${describeConflicts(list)}`)
-            .join("; ");
-      setWarning(
-        clashes
-          ? `Saved, but ${saved[0]?.chef || "this chef"} is double-booked: ${clashes}.`
-          : saved.length > 1
-            ? `Added ${saved.length} weekly visits.`
-            : "",
-      );
+      setWarning(saved.length > 1 ? `Added ${saved.length} weekly visits.` : "Visit saved.");
       if (saved[0]) setSelectedDate(saved[0].serviceDate);
       setEditing(null);
+    } catch {
+      setFormError("Could not verify the save. Close this editor and refresh the calendar before trying again.");
+      setRefreshTick(t=>t+1);
     } finally {
       setSaving(false);
     }
   }
   async function remove(item: EventItem) {
     if (!window.confirm(`Delete the ${item.household} visit? Use Cancelled instead if it was booked with the customer.`)) return;
-    const response = await fetch(`/api/schedule?id=${item.id}`, { method: "DELETE" });
-    const data = (await response.json().catch(() => ({}))) as { error?: string };
-    if (response.ok) setEvents((current) => current.filter((e) => e.id !== item.id));
-    else setWarning(data.error || "Couldn't delete that visit.");
+    try {
+      const response = await fetch(`/api/schedule?id=${item.id}&expectedUpdatedAt=${encodeURIComponent(item.updatedAt)}`, { method: "DELETE" });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (response.ok) setEvents(current => current.filter(e => e.id !== item.id));
+      else { setWarning(data.error || "Couldn't delete that visit.");setRefreshTick(t=>t+1); }
+    } catch {
+      setWarning("Could not verify deletion. Refresh the calendar before trying again.");
+      setRefreshTick(t=>t+1);
+    }
   }
   const update = (key: string, value: string | number) =>
     setEditing((current) => (current ? { ...current, [key]: value } : current));
@@ -332,59 +337,40 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
     );
   };
   async function loadCustomerChoices(email = editing?.customerEmail || "") {
+    const seq=++choiceSequence.current;
     if (!email) {
+      setCustomerChoices([]);
       setChoiceMessage("Choose a customer account first.");
       return;
     }
+    setCustomerChoices([]);
     setChoiceMessage("Loading customer choices…");
-    const response = await fetch(
-      `/api/schedule/customer-meals?email=${encodeURIComponent(email)}`,
-    );
-    if (!response.ok) {
-      setChoiceMessage("Could not load this customer’s dishes.");
-      return;
+    try {
+      const response = await fetch(`/api/schedule/customer-meals?email=${encodeURIComponent(email)}`, {cache:"no-store"});
+      if (!response.ok) throw Error("Could not load this customer’s dishes.");
+      const data = (await response.json()) as { dishes: CustomerDish[] };
+      if(seq!==choiceSequence.current)return;
+      setCustomerChoices(data.dishes);
+      setEditing(current => current && current.customerEmail===email && !current.requestId
+        ? { ...current, dishes: Array.from(new Set([...current.dishes,...data.dishes.map(dish=>dish.title)])) } : current);
+      setChoiceMessage(data.dishes.length ? `${data.dishes.length} customer choice${data.dishes.length===1?"":"s"} loaded and attached.` : "This customer has not selected any dishes yet.");
+    } catch (err) {
+      if(seq===choiceSequence.current)setChoiceMessage(err instanceof Error?err.message:"Could not load choices.");
     }
-    const data = (await response.json()) as { dishes: CustomerDish[] };
-    setCustomerChoices(data.dishes);
-    setEditing((current) =>
-      current
-        ? {
-            ...current,
-            dishes: Array.from(
-              new Set([
-                ...current.dishes,
-                ...data.dishes.map((dish) => dish.title),
-              ]),
-            ),
-          }
-        : current,
-    );
-    setChoiceMessage(
-      data.dishes.length
-        ? `${data.dishes.length} customer choice${data.dishes.length === 1 ? "" : "s"} loaded and attached.`
-        : "This customer has not selected any dishes yet.",
-    );
   }
   function chooseAccount(email: string) {
-    const account = accounts.find((item) => item.email === email);
-    if (!account) return;
-    setEditing((current) =>
-      current
-        ? {
-            ...current,
-            customerEmail: account.email,
-            household: `${account.fullName} household`,
-            location: account.city || current.location,
-            contactName: account.fullName,
-            contactPhone: account.phone || current.contactPhone,
-            packageName:
-              current.serviceType === "meal_prep"
-                ? (bookedMealPrepFromName(account.preferredPackage) ? account.preferredPackage : current.packageName)
-                : current.packageName,
-          }
-        : current,
-    );
-    void loadCustomerChoices(account.email);
+    const account = accounts.find(item => item.email === email);
+    if(!editing || editing.requestId || editing.customerEmail===email)return;
+    if(editing.customerEmail && !window.confirm("Switch households? This clears the previous household’s contact, location, access notes, menu, and price so they cannot be carried into another booking.")) return;
+    ++choiceSequence.current;
+    setCustomerChoices([]);setChoiceMessage("");
+    setEditing(current => current ? {
+      ...current,customerEmail:account?.email||"",household:account?`${account.fullName} household`:"",
+      location:account?.city||"",contactName:account?.fullName||"",contactPhone:account?.phone||"",address:account?.streetAddress||"",
+      accessNotes:"",notes:"",dishes:[],inquiryId:0,guestCount:0,priceCents:0,
+      packageName: current.serviceType==="meal_prep" && account && bookedMealPrepFromName(account.preferredPackage) ? account.preferredPackage : "",
+    } : current);
+    if(account)void loadCustomerChoices(account.email);
   }
   const toggleDish = (title: string) =>
     setEditing((current) =>
@@ -398,6 +384,7 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
         : current,
     );
   const openEditor = (event: EventItem | ReturnType<typeof empty>) => {
+    ++choiceSequence.current;
     setOriginal("id" in event ? event : null);
     setRepeatWeeks(1);
     setFormError("");
@@ -416,12 +403,13 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
             each household.
           </p>
         </div>
+        <div className="dispatch-refresh"><button className="outline-btn" type="button" onClick={()=>setRefreshTick(t=>t+1)}>Refresh calendar</button>
         <button
           className="calendar-add"
           onClick={() => openEditor(empty(selectedDate))}
         >
           + Schedule visit
-        </button>
+        </button></div>
       </header>
       <div className="page-body">
         <div className="calendar-summary">
@@ -620,7 +608,7 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
                         {event.startTime}
                       </span>
                       <div>
-                        <StatusLabel status={event.status} />
+                        <StatusLabel status={event.requestId && ["scheduled","confirmed"].includes(event.status) && event.chefResponse !== "accepted" ? (event.chefEmail ? "Awaiting chef" : "Needs chef") : event.status} />
                         <h3>{event.household}</h3>
                         <p>
                           {SERVICE_OPTIONS.find(([v]) => v === event.serviceType)?.[1] ?? "Visit"}
@@ -642,11 +630,9 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
                         )}
                         <div>
                           <button onClick={() => openEditor(event)}>
-                            Edit
+                            {event.requestId ? "Review / notes" : "Edit"}
                           </button>
-                          <button onClick={() => remove(event)}>
-                            Remove
-                          </button>
+                          {!event.requestId?<button onClick={() => remove(event)}>Remove</button>:null}
                         </div>
                       </div>
                     </article>
@@ -668,7 +654,8 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
             <button
               className="schedule-close"
               type="button"
-              onClick={() => setEditing(null)}
+              onClick={() => {++choiceSequence.current;setEditing(null)}}
+              aria-label="Close visit editor"
             >
               ×
             </button>
@@ -676,6 +663,8 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
             <h2 id="schedule-title">
               {"id" in editing ? "Edit scheduled visit" : "Schedule a visit"}
             </h2>
+            {original?.requestId?<p className="linked-visit-help">This is a linked customer booking. Reassignment or cancellation belongs in Dispatch; menu and time changes use the customer’s change request. Only operations notes can be edited here. <button type="button" className="outline-btn" onClick={onOpenDispatch}>Open Dispatch</button></p>:null}
+            <fieldset className="ops-booking-fields" disabled={Boolean(original?.requestId)}>
             <div className="schedule-form-grid">
               <label>
                 Date
@@ -998,7 +987,7 @@ export default function AdminCalendar({ onOpenPeople }: { onOpenPeople: () => vo
                   placeholder="One dish per line. Choose from the cookbook above or type a special request."
                 />
               </label>
-            </section>
+            </section></fieldset>
             <label>
               Operations notes
               <textarea

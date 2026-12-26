@@ -94,3 +94,15 @@ test("allergen labels cover what's in the ingredients", () => {
       assert.ok(r.allergens.includes("Milk"), `${r.title} contains dairy but doesn't list Milk`);
   }
 });
+
+
+test("chef visit servings do not replace the original recipe yield", () => {
+  const titles = ["Lemon-Herb Chicken Thighs with Orzo and Green Beans", "Braised Beef Ragù over Creamy Polenta", "Coastal Salmon Cakes with Lemon-Dill Sauce and Brown Rice"];
+  const source = titles.map(title=>recipes.find(recipe=>recipe.title===title));
+  assert.ok(source.every(Boolean));
+  const chef = buildGroceryList(source.map(recipe=>({ ...recipe, recipeServings:recipe.servings, servings:2, portions:2 })));
+  const owner = buildGroceryList(source.map(recipe=>({ ...recipe, servings:recipe.servings, portions:2 })));
+  assert.deepEqual(chef,owner,"chef and owner list must use the same original recipe yield");
+  assert.equal(chef.find(i=>i.name==="boneless skinless chicken thighs")?.display,"1 lb boneless skinless chicken thighs");
+  assert.ok(chef.find(i=>i.name.includes("beef chuck roast")).quantity<2,"two portions cannot require a full seven-pound batch");
+});

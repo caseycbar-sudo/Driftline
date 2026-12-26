@@ -1,4 +1,5 @@
 import {env} from "cloudflare:workers";
+import type {StaffWrite} from "../app/api/staff/staff-input";
 
 export type StaffRole="admin"|"chef";
 export type StaffProfile={email:string;fullName:string;role:StaffRole;status:"active"|"invited"|"suspended";phone:string;jobTitle:string;hireDate:string;emergencyContact:string;foodHandlerExpires:string;foodManagerExpires:string;adminNotes:string;createdAt:string;updatedAt:string};
@@ -26,14 +27,77 @@ function bootstrapAdminEmail(){const value=(env as unknown as {BOOTSTRAP_ADMIN_E
 export async function bootstrapFirstAdmin(email:string,displayName:string){
   const permitted=bootstrapAdminEmail();
   if(!permitted||permitted!==email.trim().toLowerCase())return null;
-  const count=await database().prepare("SELECT COUNT(*) AS count FROM staff_profiles").first<{count:number}>();
-  if(Number(count?.count)!==0)return null;
   const now=new Date().toISOString();
-  await database().prepare("INSERT INTO staff_profiles (email,full_name,role,status,created_at,updated_at) VALUES (?,?,?,?,?,?)").bind(email.toLowerCase(),displayName,"admin","active",now,now).run();
-  return getStaff(email);
+  const result=await database().prepare("INSERT INTO staff_profiles (email,full_name,role,status,created_at,updated_at) SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM staff_profiles) ON CONFLICT(email) DO NOTHING").bind(email.toLowerCase(),displayName,"admin","active",now,now).run();
+  return result.meta.changes===1?getStaff(email):getActiveStaff(email);
 }
 
 /** Active staff for this identity, or the configured first-admin bootstrap. */
 export async function resolveStaff(email:string,displayName:string){const active=await getActiveStaff(email);if(active)return active;return bootstrapFirstAdmin(email,displayName)}
 export async function listStaff(){const result=await database().prepare("SELECT * FROM staff_profiles ORDER BY CASE role WHEN 'admin' THEN 0 ELSE 1 END, full_name COLLATE NOCASE").all<Record<string,unknown>>();return result.results.map(map)}
-export async function saveStaff(input:{email:string;fullName:string;role:StaffRole;status:StaffProfile["status"];phone?:string;jobTitle?:string;hireDate?:string;emergencyContact?:string;foodHandlerExpires?:string;foodManagerExpires?:string;adminNotes?:string}){const now=new Date().toISOString();await database().prepare("INSERT INTO staff_profiles (email,full_name,role,status,phone,job_title,hire_date,emergency_contact,food_handler_expires,food_manager_expires,admin_notes,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(email) DO UPDATE SET full_name=excluded.full_name,role=excluded.role,status=excluded.status,phone=excluded.phone,job_title=excluded.job_title,hire_date=excluded.hire_date,emergency_contact=excluded.emergency_contact,food_handler_expires=excluded.food_handler_expires,food_manager_expires=excluded.food_manager_expires,admin_notes=excluded.admin_notes,updated_at=excluded.updated_at").bind(input.email.toLowerCase(),input.fullName,input.role,input.status,input.phone||"",input.jobTitle||"Chef",input.hireDate||"",input.emergencyContact||"",input.foodHandlerExpires||"",input.foodManagerExpires||"",input.adminNotes||"",now,now).run();return getStaff(input.email)}
+/**
+ * A matching latest application is not an active staff account. New applicant
+ * roster entries are chef-only and require an explicit approved decision.
+ * Activation additionally requires owner-reviewed onboarding. Manual hires
+ * with no application are still permitted through the explicit owner flow.
+ *
+ * This fragment is evaluated INSIDE the guarded roster SQL statement so a
+ * concurrent decision/checklist edit cannot race an activation.
+ */
+const applicantGate=`(
+  NOT EXISTS (SELECT 1 FROM chef_applications WHERE email=?)
+  OR (?='chef' AND EXISTS (
+    SELECT 1 FROM chef_applications a
+    WHERE a.id=(SELECT id FROM chef_applications WHERE email=? ORDER BY created_at DESC,id DESC LIMIT 1)
+      AND a.status='approved' AND a.reviewed_by<>'' AND a.reviewed_at<>''
+      AND (?<>'active' OR (
+        a.classification IN ('employee','contractor')
+        AND a.classification_reviewed_by<>'' AND a.classification_reviewed_at<>''
+        AND a.credentials_status='verified_externally'
+        AND a.orientation_status='completed'
+        AND a.tax_document_status IN ('verified_externally','not_applicable_reviewed')
+        AND a.tax_status_reviewed_by<>'' AND a.tax_status_reviewed_at<>''
+      ))
+  ))
+)`;
+const applicantArgs=(input:StaffWrite)=>[input.email.toLowerCase(),input.role,input.email.toLowerCase(),input.status] as const;
+
+/** Explicit create, never upsert or reactivate an existing account. The actor
+ * must still be an active admin when the SQL statement executes. */
+export async function createStaff(actorEmail:string,input:StaffWrite) {
+  const now=new Date().toISOString(),email=input.email.toLowerCase();
+  const result=await database().prepare(`INSERT INTO staff_profiles
+    (email,full_name,role,status,phone,job_title,hire_date,emergency_contact,food_handler_expires,food_manager_expires,admin_notes,created_at,updated_at)
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM staff_profiles WHERE email=? AND role='admin' AND status='active')
+      AND ${applicantGate}
+    ON CONFLICT(email) DO NOTHING`).bind(email,input.fullName,input.role,input.status,input.phone??"",input.jobTitle||"Chef",input.hireDate??"",input.emergencyContact??"",input.foodHandlerExpires??"",input.foodManagerExpires??"",input.adminNotes??"",now,now,actorEmail.toLowerCase(),...applicantArgs(input)).run();
+  if(result.meta.changes===1)return {staff:await getStaff(email)} as const;
+  if((await getActiveStaff(actorEmail))?.role!=="admin")return {error:"forbidden"} as const;
+  if(await getStaff(email))return {error:"exists"} as const;
+  return {error:"applicant-review"} as const;
+}
+
+/** One atomic guarded update: CAS version, immutable identity, current actor
+ * privilege and at least one other active administrator before demoting or
+ * suspending an active admin. Concurrent edits cannot remove both admins. */
+export async function updateStaff(actorEmail:string,input:StaffWrite,expectedUpdatedAt:string) {
+  const email=input.email.toLowerCase(),now=new Date(Math.max(Date.now(),Date.parse(expectedUpdatedAt)+1)).toISOString();
+  const result=await database().prepare(`UPDATE staff_profiles SET
+    full_name=?,role=?,status=?,phone=COALESCE(?,phone),job_title=COALESCE(?,job_title),
+    hire_date=COALESCE(?,hire_date),emergency_contact=COALESCE(?,emergency_contact),
+    food_handler_expires=COALESCE(?,food_handler_expires),food_manager_expires=COALESCE(?,food_manager_expires),
+    admin_notes=COALESCE(?,admin_notes),updated_at=?
+    WHERE email=? AND updated_at=?
+      AND EXISTS(SELECT 1 FROM staff_profiles actor WHERE actor.email=? AND actor.role='admin' AND actor.status='active')
+      AND (role<>'admin' OR status<>'active' OR (?='admin' AND ?='active')
+           OR EXISTS(SELECT 1 FROM staff_profiles other WHERE other.email<>? AND other.role='admin' AND other.status='active'))
+      AND (status='active' OR ?<>'active' OR ${applicantGate})`)
+    .bind(input.fullName,input.role,input.status,input.phone??null,input.jobTitle??null,input.hireDate??null,input.emergencyContact??null,input.foodHandlerExpires??null,input.foodManagerExpires??null,input.adminNotes??null,now,email,expectedUpdatedAt,actorEmail.toLowerCase(),input.role,input.status,email,input.status,...applicantArgs(input)).run();
+  if(result.meta.changes===1)return {staff:await getStaff(email)} as const;
+  if((await getActiveStaff(actorEmail))?.role!=="admin")return {error:"forbidden"} as const;
+  const existing=await getStaff(email);
+  if(!existing)return {error:"missing"} as const;
+  if(existing.updatedAt!==expectedUpdatedAt)return {error:"stale"} as const;
+  if(existing.role==="admin"&&existing.status==="active"&&(input.role!=="admin"||input.status!=="active"))return {error:"last-admin"} as const;
+  return {error:"applicant-review"} as const;
+}

@@ -1,5 +1,6 @@
 import BrandLogo from "./BrandLogo";
 import Link from "next/link";
+import {PUBLIC_CHEF_APPLICATIONS_OPEN} from "./release-gates";
 
 export default function SiteFooter() {
   return (
@@ -30,6 +31,7 @@ export default function SiteFooter() {
         <a href="/contact">Contact</a>
         <a href="/faq">Questions</a>
         <a href="/account">Customer sign in</a>
+        {PUBLIC_CHEF_APPLICATIONS_OPEN?<a href="/join-the-team">Join the team</a>:null}
         <a href="/disclosures">Disclosures</a>
       </div>
       <small>© 2026 Driftline Provisions · Astoria, Oregon</small>

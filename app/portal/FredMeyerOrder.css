@@ -34,3 +34,11 @@
 .fm-msg.error{background:#fbeee8;border-left:3px solid #b05f3e}
 .fm-none-needed{margin:0;padding:12px;background:#eef5ef;border-left:3px solid #4f8171;font-size:14px;color:#2b4149}
 .fm-scope{display:block;margin-top:10px;text-align:left}
+
+.field-app .fm-order header p,.field-app .fm-info small,.field-app .fm-info strong,.field-app .fm-meta,.field-app .fm-msg,.field-app .fm-footer span,.field-app .fm-none-needed{font-size:14px;line-height:1.45;color:#344c59}
+.field-app .fm-primary,.field-app .fm-link,.field-app .fm-qty button,.field-app .fm-swap button{min-width:44px;min-height:44px;font-size:14px}
+.field-app .fm-primary{background:#122e3c;color:#fff}
+.field-app .fm-check{min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center}
+.field-app .fm-check input{width:22px;height:22px;accent-color:#122e3c}
+.field-app .fm-info{min-width:0;overflow-wrap:anywhere}
+@media(max-width:540px){.field-app .fm-rows li{grid-template-columns:44px 48px minmax(0,1fr);gap:8px}.field-app .fm-qty{grid-column:3;justify-self:start}.field-app .fm-footer{flex-wrap:wrap}}

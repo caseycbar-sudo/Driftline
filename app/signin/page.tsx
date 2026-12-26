@@ -10,7 +10,7 @@ import "../home.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Sign in · Driftline Provisions",
-  description: "Sign in to your Driftline account with Face ID, Google or a code from your email.",
+  description: "Sign in to your Driftline account with your email and password, or an email code.",
   robots: { index: false },
 };
 
@@ -38,8 +38,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
           </h1>
           <p className="dp-lede">
             {forStaff
-              ? "Use the email address Casey approved for your chef or owner profile. Once you're in, turn on Face ID and sign in with one tap next time."
-              : "Save your household details, pick dishes from the cookbook, and see photos after every visit."}
+              ? "Use the email address Casey approved for your chef or owner profile. Sign in with your password, or use an email code to set one up."
+              : "Sign in with your email address and password to manage meals, bookings and photos."}
           </p>
         </div>
         <div className="dp-request-form dp-signin-card">
@@ -58,6 +58,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
             initialSent={params.sent === "1"}
             initialError={typeof params.error === "string" ? params.error : ""}
             googleEnabled={googleEnabled}
+            initialEmailMode={expired || params.sent === "1" || params.mode === "email" || (typeof params.error === "string" && !params.error.startsWith("password-"))}
           />
         </div>
       </section>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { oregonToday } from "../oregon-time";
 import BlockedDays from "./BlockedDays";
 import Messages from "./Messages";
@@ -23,30 +23,35 @@ type Visit = {
   notes: string;
   createdAt: string;
   updatedAt: string;
+  requestId?: number;
+  chefResponse?: string;
 };
 type Chef = { email: string; fullName: string; role: string; status: string };
-const key = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+const key = (date: Date) => date.toISOString().slice(0,10);
 
 export default function AdminDispatch({
   onOpenCalendar,
-  onOpenPeople,
+  onOpenPeople, onOpenInquiries,
 }: {
   onOpenCalendar: () => void;
   onOpenPeople: () => void;
+  onOpenInquiries: () => void;
 }) {
   const [visits, setVisits] = useState<Visit[]>([]),
     [chefs, setChefs] = useState<Chef[]>([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(0);
+    [busy, setBusy] = useState(0),
+    [notice,setNotice]=useState(""),[tick,setTick]=useState(0);
+  const refresh=useCallback(()=>{setTick(t=>t+1)},[]);
   const today = oregonToday(),
     endDate = useMemo(() => {
-      const date = new Date();
-      date.setDate(date.getDate() + 30);
+      const date = new Date(`${today}T12:00:00Z`);
+      date.setUTCDate(date.getUTCDate() + 30);
       return key(date);
-    }, []);
+    }, [today]);
   useEffect(() => {
+    let active=true;
     Promise.all([
       fetch(`/api/schedule?start=${today}&end=${endDate}`, { cache: "no-store" }),
       fetch("/api/staff", { cache: "no-store" }),
@@ -54,48 +59,47 @@ export default function AdminDispatch({
       .then(async ([scheduleResponse, staffResponse]) => {
         if (!scheduleResponse.ok || !staffResponse.ok) throw new Error();
         const [schedule, staff] = await Promise.all([scheduleResponse.json(), staffResponse.json()]);
+        if(!active)return;
+        setError("");
         setVisits(schedule);
         setChefs(staff.filter((person: Chef) => person.role === "chef" && person.status === "active"));
       })
-      .catch(() => setError("Dispatch could not load. Refresh the page or check staff access."))
-      .finally(() => setLoading(false));
-  }, [today, endDate]);
+      .catch(() => active&&setError("Dispatch could not load. Refresh the schedule or check staff access."))
+      .finally(() => active&&setLoading(false));
+    return ()=>{active=false};
+  }, [today, endDate,tick]);
+  useEffect(()=>{const wake=()=>{if(document.visibilityState==="visible")refresh()};window.addEventListener("focus",wake);document.addEventListener("visibilitychange",wake);return()=>{window.removeEventListener("focus",wake);document.removeEventListener("visibilitychange",wake)}},[refresh]);
   async function updateVisit(visit: Visit, changes: Partial<Visit>) {
-    setBusy(visit.id);
-    setError("");
-    // Only the fields being changed are sent, so this can't overwrite a chef's progress.
-    const payload = { id: visit.id, ...changes };
+    if (busy) return;
+    const linked=Boolean(visit.requestId);
+    const reassign=linked&&typeof changes.chefEmail==="string";
+    const cancel=changes.status==="cancelled";
+    if(reassign && (!changes.chefEmail || (visit.chefResponse==="accepted" && !window.confirm("Reassign this visit? The new chef must accept before the customer is confirmed again.")))) return;
+    if(cancel&&!window.confirm("Cancel this visit? The linked customer and chef will be notified where applicable."))return;
+    if(!linked&&changes.status==="completed"&&!window.confirm("Record manual completion? This is not a chef completion receipt. Review the visit and billing evidence separately."))return;
+    setBusy(visit.id);setError("");setNotice("");
+    const payload = linked
+      ? reassign ? {action:"reassign",eventId:visit.id,chefEmail:changes.chefEmail,expectedUpdatedAt:visit.updatedAt}
+        : {action:"cancel",id:visit.requestId,expectedVisitUpdatedAt:visit.updatedAt}
+      : { id: visit.id, expectedUpdatedAt:visit.updatedAt,...changes };
     try {
-      const response = await fetch("/api/schedule", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(payload),
+      const response = await fetch(linked?"/api/admin/requests":"/api/schedule", {
+        method: linked?"POST":"PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(payload),
       });
-      const data = (await response.json().catch(() => ({}))) as {
-        error?: string;
-        visit?: Visit;
-        conflicts?: { household: string; startTime: string }[];
-      };
-      if (!response.ok || !data.visit) throw new Error(data.error || "");
-      setVisits((current) =>
-        current.map((item) =>
-          item.id === visit.id ? { ...item, ...data.visit } : item,
-        ),
-      );
-      if (data.conflicts?.length)
-        setError(
-          `Heads up: ${data.visit.chef} is double-booked with ${data.conflicts.map((c) => `${c.household} at ${c.startTime}`).join(", ")}.`,
-        );
+      const data = (await response.json().catch(() => ({}))) as { error?: string; visit?: Visit; ok?: boolean };
+      if (!response.ok || (linked?!data.ok:!data.visit)) throw new Error(data.error || "Refresh and check the visit before trying again.");
+      if(data.visit)setVisits(current=>current.map(item=>item.id===visit.id?{...item,...data.visit}:item));
+      refresh();
+      setNotice(reassign?"Assignment saved. Waiting for the new chef to accept.":cancel?"Cancellation saved.":"Visit update saved.");
     } catch (reason) {
-      setError(reason instanceof Error && reason.message ? reason.message : "That dispatch change was not saved. Please try again.");
-    } finally {
-      setBusy(0);
-    }
+      setError(reason instanceof Error&&reason.message?reason.message:"Visit update could not be verified. Refresh before trying again.");
+      refresh();
+    } finally { setBusy(0); }
   }
   const todayVisits = visits.filter((visit) => visit.serviceDate === today),
     upcoming = visits.filter((visit) => visit.serviceDate !== today),
     unassigned = visits.filter(
-      (visit) => !visit.chefEmail && visit.status !== "cancelled",
+      (visit) => (!visit.chefEmail||visit.chefResponse==="declined") && !["cancelled","completed"].includes(visit.status),
     ),
     active = todayVisits.filter((visit) =>
       ["shopping", "in-progress"].includes(visit.status),
@@ -110,20 +114,23 @@ export default function AdminDispatch({
             the operations calendar.
           </p>
         </div>
-        <button className="primary-action" onClick={onOpenCalendar}>
-          Open calendar
-        </button>
+        <div className="dispatch-refresh">
+          <button className="outline-btn" type="button" onClick={refresh}>Refresh schedule</button>
+          <button className="primary-action" onClick={onOpenCalendar}>Open calendar</button>
+        </div>
       </header>
       <div className="page-body live-dispatch">
         <Messages />
-        <NewRequests />
+        <NewRequests onChanged={refresh} />
+        <p className="linked-visit-help">Guest contact messages and private-dinner inquiries are in <button type="button" className="outline-btn" onClick={onOpenInquiries}>Inquiries →</button>.</p>
         <BlockedDays />
-        {error ? <p className="dispatch-error">{error}</p> : null}
+        {error ? <p className="dispatch-error" role="alert">{error}</p> : null}
+        {notice ? <p className="ops-status-message" role="status">{notice}</p> : null}
         <div className="calendar-summary">
           <div>
             <small>TODAY</small>
-            <strong>{todayVisits.length}</strong>
-            <span>scheduled visits</span>
+            <strong>{todayVisits.filter(v=>v.status!=="cancelled").length}</strong>
+            <span>visits excluding cancelled</span>
           </div>
           <div>
             <small>ACTIVE NOW</small>
@@ -223,7 +230,7 @@ function DispatchGroup({
               </time>
               <div className="dispatch-visit">
                 <span className={`real-status ${visit.status}`}>
-                  {visit.status.replace("-", " ")}
+                  {visit.requestId&&["scheduled","confirmed"].includes(visit.status)&&visit.chefResponse!=="accepted"?(visit.chefEmail?"Awaiting chef":"Needs chef"):visit.status.replace("-", " ")}
                 </span>
                 <h3>{visit.household}</h3>
                 <p>
@@ -236,45 +243,26 @@ function DispatchGroup({
                 </small>
               </div>
               <label>
-                Assigned chef
-                <select
-                  value={visit.chefEmail}
-                  disabled={busy === visit.id}
-                  onChange={(event) => {
-                    const chef = chefs.find(
-                      (item) => item.email === event.target.value,
-                    );
-                    void updateVisit(visit, {
-                      chefEmail: chef?.email || "",
-                      chef: chef?.fullName || "Unassigned",
-                    });
-                  }}
-                >
-                  <option value="">Unassigned</option>
-                  {chefs.map((chef) => (
-                    <option key={chef.email} value={chef.email}>
-                      {chef.fullName}
-                    </option>
-                  ))}
+                {visit.requestId?"Reassign chef":"Assigned chef"}
+                <select value={visit.chefEmail} disabled={busy!==0||["shopping","in-progress","completed","cancelled"].includes(visit.status)}
+                  onChange={event=>{const chef=chefs.find(item=>item.email===event.target.value);if(visit.requestId&&!chef)return;void updateVisit(visit,{chefEmail:chef?.email||"",chef:chef?.fullName||"Unassigned"})}}>
+                  <option value="" disabled={Boolean(visit.requestId)}>Unassigned</option>
+                  {chefs.map(chef=><option key={chef.email} value={chef.email}>{chef.fullName}</option>)}
                 </select>
               </label>
-              <label>
-                Status
-                <select
-                  value={visit.status}
-                  disabled={busy === visit.id}
-                  onChange={(event) =>
-                    void updateVisit(visit, { status: event.target.value })
-                  }
-                >
-                  <option value="scheduled">Scheduled</option>
-                  <option value="confirmed">Confirmed</option>
-                  <option value="shopping">Shopping</option>
-                  <option value="in-progress">In progress</option>
-                  <option value="completed">Completed</option>
-                  <option value="cancelled">Cancelled</option>
-                </select>
-              </label>
+              {visit.requestId?(
+                <div className="linked-visit-tools">
+                  <span className="linked-visit-help">{visit.chefResponse==="accepted"?"Chef accepted":"Not confirmed until chef acceptance."} Date/menu changes go through the customer’s change request.</span>
+                  {!["shopping","in-progress","completed","cancelled"].includes(visit.status)?<button type="button" className="danger" disabled={busy!==0} onClick={()=>void updateVisit(visit,{status:"cancelled"})}>Cancel linked visit</button>:null}
+                </div>
+              ):(
+                <label>
+                  Status
+                  <select value={visit.status} disabled={busy!==0||["completed","cancelled"].includes(visit.status)} onChange={event=>void updateVisit(visit,{status:event.target.value})}>
+                    <option value="scheduled">Scheduled</option><option value="confirmed">Confirmed</option><option value="shopping">Shopping</option><option value="in-progress">In progress</option><option value="completed">Completed (manual review)</option><option value="cancelled">Cancelled</option>
+                  </select>
+                </label>
+              )}
               <button onClick={onOpenCalendar}>Full details</button>
             </article>
           ))}

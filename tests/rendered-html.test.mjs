@@ -109,8 +109,14 @@ test("sign-in pages render and work without JavaScript", async () => {
   const worker = await startBuiltWorker();
   try {
     const signin = await renderPage(worker, "/signin?return_to=%2Fchef");
-    assert.match(signin, /<form(?=[^>]*method="post")(?=[^>]*action="\/api\/auth\/request")[^>]*>/);
+    assert.match(signin, /<form(?=[^>]*method="post")(?=[^>]*action="\/api\/auth\/password")[^>]*>/);
+    assert.match(signin, /name="password"/);
+    assert.match(signin, /href="\/signin\?return_to=%2Fchef&amp;mode=email"/);
     assert.match(signin, /name="returnTo" value="\/chef"/);
+    const emailMode = await renderPage(worker, "/signin?return_to=%2Fchef&mode=email");
+    assert.match(emailMode, /<form(?=[^>]*method="post")(?=[^>]*action="\/api\/auth\/request")[^>]*>/);
+    assert.match(emailMode, /href="\/signin\?return_to=%2Fchef"/);
+    assert.match(emailMode, /name="returnTo" value="\/chef"/);
     assert.match(signin, /Driftline team/);
     assert.doesNotMatch(signin, /chatgpt/i);
 
@@ -128,7 +134,7 @@ test("sign-in pages render and work without JavaScript", async () => {
     assert.doesNotMatch(broken, /name="token"/);
 
     // Another website can't complete a sign-in or request links on a visitor's behalf.
-    for (const path of ["/api/auth/verify", "/api/auth/request"]) {
+    for (const path of ["/api/auth/verify", "/api/auth/request", "/api/auth/password"]) {
       const cross = await worker.fetch(path, {
         method: "POST",
         redirect: "manual",
@@ -292,4 +298,20 @@ test("pages render a native phone disclosure with navigation immediately after i
   } finally {
     await worker.dispose();
   }
+});
+
+test("release build keeps public application intake closed and mock posting unavailable", async()=>{
+ const worker=await startBuiltWorker();
+ try{
+  const home=await renderPage(worker,"/");
+  assert.doesNotMatch(home,/<a[^>]*href="\/join-the-team"/);
+  const application=await renderPage(worker,"/join-the-team");
+  assert.match(application,/Online chef applications are not open/);
+  assert.doesNotMatch(application,/<form[^>]*action="\/api\/chef-applications"/);
+  const r=await worker.fetch("/api/chef-applications",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({fullName:"Fictional test only"})});
+  assert.equal(r.status,503);await r.arrayBuffer();
+  // Mock POST is tested directly with the built release gate and an owner/session
+  // sentinel; Wrangler may restart on cold dynamic POSTs and does not replay them.
+
+ }finally{await worker.dispose();}
 });

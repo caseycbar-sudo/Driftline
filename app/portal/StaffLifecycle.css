@@ -1,0 +1,43 @@
+/* Staff roster and worker-profile only: legible owner controls without changing
+   shared customer, chef, calendar or accounting layouts. */
+.ops-admin .staff-add > div > small,
+.ops-admin .staff-add h2,
+.ops-admin .staff-add label{color:#fff}
+.ops-admin .staff-add > div > small,
+.ops-admin .staff-add label{font-size:13px;letter-spacing:.04em}
+.ops-admin .staff-add p{font-size:14px;line-height:1.5;color:#e4edf0}
+.ops-admin .staff-add form button,
+.ops-admin .staff-profile-save button{min-height:44px;min-width:44px;font-size:14px;background:#fff;color:#122e3c;border:1px solid #9aacb5;padding:10px 14px;cursor:pointer}
+.ops-admin .staff-add form button:disabled,
+.ops-admin .staff-profile-save button:disabled{opacity:.6}
+.ops-admin .staff-add .staff-message{background:#fff;color:#122e3c!important;font-size:14px;line-height:1.4}
+.ops-admin .staff-roster > header span{background:#eef3f5;color:#344c59;font-size:13px;line-height:1.4}
+.ops-admin .staff-roster > header span button{min-height:44px;color:#122e3c;background:#fff;border:1px solid #8196a0;border-radius:3px;font-size:14px;padding:8px 10px}
+.ops-admin .staff-roster article label,
+.ops-admin .staff-profile-fields label{font-size:13px;letter-spacing:.02em;color:#344c59;line-height:1.4;min-width:0}
+.ops-admin .staff-roster article label small{font-size:12px;line-height:1.35;color:#344c59}
+.ops-admin .staff-roster article select{min-height:44px;min-width:0;max-width:100%;font-size:16px}
+.ops-admin .staff-person-open{min-height:44px;min-width:0;overflow-wrap:anywhere}
+.ops-admin .staff-person-open small,.ops-admin .staff-person-open b{font-size:13px;line-height:1.4;color:#344c59}
+.ops-admin .staff-profile-panel{background:#f4f7f8}
+.ops-admin .staff-profile-fields :is(input,textarea){font-size:16px;min-height:44px;min-width:0}
+.ops-admin .staff-profile-save{flex-wrap:wrap}
+.ops-admin .staff-profile-save span{font-size:14px;line-height:1.4;color:#fff;flex:1 1 100%}
+.ops-admin .staff-profile-metrics span,.ops-admin .staff-profile-head p{font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.ops-admin .staff-profile-status{font-size:13px}
+.ops-admin .staff-job-list article :is(p,small,em),.ops-admin .staff-time-history article :is(span,small){font-size:13px;line-height:1.4;color:#344c59;overflow-wrap:anywhere}
+@media(max-width:800px){
+ .ops-admin .staff-roster{overflow:visible}
+ .ops-admin .staff-roster > header{flex-wrap:wrap;gap:8px}
+ .ops-admin .staff-roster > header span{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+ .ops-admin .staff-roster article{min-width:0;width:100%;grid-template-columns:38px minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start;padding:12px 0}
+ .ops-admin .staff-roster article > i{grid-column:1;grid-row:1}
+ .ops-admin .staff-person-open{grid-column:2/-1;grid-row:1;margin:0;padding:0}
+ .ops-admin .staff-roster article label:first-of-type{grid-column:2}
+ .ops-admin .staff-roster article label:last-of-type{grid-column:3}
+ .ops-admin .staff-profile-head{flex-wrap:wrap;padding:20px 16px;gap:10px}
+ .ops-admin .staff-profile-head>div{flex:1 1 175px;min-width:0}
+ .ops-admin .staff-profile-status{position:static;flex:0 0 auto}
+ .ops-admin .staff-profile-save button{flex:1 1 120px}
+ .ops-admin .staff-profile-panel{max-height:100dvh}
+}

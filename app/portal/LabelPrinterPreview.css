@@ -30,3 +30,16 @@
 .label-quick button.on{background:#486863;color:#fff;border-color:#486863}
 .label-top .label-preview{border-top:0;border-left:1px solid #dce1dc;overflow-x:auto}
 @media(max-width:700px){.label-top{grid-template-columns:1fr}.label-top .label-preview{border-left:0;border-top:1px solid #dce1dc}}
+
+/* Screen controls only; leave physical printed label dimensions untouched. */
+@media screen {
+ .field-app .label-station>header small,.field-app .label-station>header p,.field-app .label-preview>small,.field-app .label-top .label-dates p,.field-app .label-dishes summary small,.field-app .label-dishes summary i,.field-app .label-hint{font-size:13px;line-height:1.45;color:#344c59}
+ .field-app .label-top .label-dates h3,.field-app .label-dates label,.field-app .label-dishes details>label,.field-app .label-dishes summary strong{font-size:15px;color:#122e3c}
+ .field-app .label-station>header>button,.field-app .label-actions button:last-child{background:#122e3c;color:#fff;border-color:#122e3c}
+ .field-app .label-station button,.field-app .label-count button,.field-app .label-actions button,.field-app .label-quick button{min-height:44px;min-width:44px;font-size:14px}
+ .field-app .label-count b,.field-app .label-quick{font-size:14px;color:#122e3c}
+ .field-app .label-top .label-dates,.field-app .label-preview{background:#eef3f5}
+ .field-app .label-quick button.on{background:#122e3c;color:#fff}
+ .field-app .label-dishes details.previewing{background:#f5f8f9;box-shadow:inset 4px 0 #80533f}
+ .field-app .label-dates input,.field-app .label-dishes textarea{font-size:16px;min-height:44px}
+}

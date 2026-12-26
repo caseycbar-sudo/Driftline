@@ -4,7 +4,7 @@ import { isCrossSiteRequest } from "../../auth-core";
 import { getOrCreateCustomer } from "../../../db/customers";
 import { getPricing } from "../../../db/pricing";
 import { getCookbook } from "../../../db/cookbook";
-import { createRequest, getRequest, listForCustomer, patchRequest, type SessionRequest } from "../../../db/requests";
+import { createRequest, findRecentRequest, getRequest, listForCustomer, patchRequest, type SessionRequest } from "../../../db/requests";
 import { getEvent } from "../../../db/schedule";
 import { squareConfig } from "../../square";
 import { createInquiry } from "../../../db/private-chef";
@@ -75,11 +75,15 @@ export async function POST(request: Request) {
     if (!billing?.cardId || !billing.autopayConsentAt) return fail("Before you send a request, save a card under Card & receipts on your account page.", 400, "card");
   }
 
+  const existing = action==="change"?await getRequest(Math.round(Number(body.id))):null;
+  if(action==="change"&&(!existing||existing.customerEmail!==user.email.toLowerCase()))return fail("We couldn't find that request.",404);
   const pricing = await getPricing();
-  const unavailable = await unavailableBetween(earliestDate(), latestDate(), Number(body.id) || 0).catch(() => []);
+  const unavailable = await unavailableBetween(earliestDate(), latestDate(), existing?.id??0).catch(() => null);
+  if (!unavailable) return fail("We cannot check availability right now. Please try again shortly.",503);
   const cookbook = await getCookbook();
   const dessertIds = new Set(cookbook.filter((r) => r.side === "meal-prep" && isDessertCategory(r.category)).map((r) => r.id));
-  const parsed = parseRequestInput({ ...body, city: body.city || profile.city }, pricing, Date.now(), unavailable, dessertIds);
+  const submission = {...body,city:body.city||profile.city};
+  const parsed = parseRequestInput(submission, pricing, Date.now(), [], dessertIds);
   if (!parsed.ok) return fail(parsed.error, 400, parsed.field);
   const { input, quote } = parsed;
   if (body.acceptedQuote !== true || body.quotedServiceCents !== quote.totalCents) return fail("Review and confirm the current service quote before submitting.", 409, "menu");
@@ -103,22 +107,31 @@ export async function POST(request: Request) {
     kitchenNotes: input.kitchenNotes || profile.kitchenNotes,
   };
 
-  if (action === "create") {
-    const created = await createRequest(user.email, data);
-    await notifyRequestSubmitted(created, who);
-    return NextResponse.json(await customerView(created), { status: 201 });
+  if(input.windows.some(w=>unavailable.includes(w.date))) {
+    if(action==="create"){
+      const prior=await findRecentRequest(user.email,data);
+      if(prior)return NextResponse.json(await customerView(prior),{status:200});
+    }
+    const blocked=parseRequestInput(submission,pricing,Date.now(),unavailable,dessertIds);
+    if(!blocked.ok)return fail(blocked.error,400,blocked.field);
+    return fail("Availability changed. Choose another time.",409);
   }
 
-  const existing = await getRequest(Math.round(Number(body.id)));
+  if (action === "create") {
+    const {newlyCreated,...created}=await createRequest(user.email,data);
+    if(newlyCreated!==false)await notifyRequestSubmitted(created,who);
+    return NextResponse.json(await customerView(created),{status:newlyCreated===false?200:201});
+  }
+
   if (!existing || existing.customerEmail !== user.email.toLowerCase()) return fail("We couldn't find that request.", 404);
   if (!isOpenForCustomerChange(existing.status)) return fail("That request is already closed.", 409);
   let status: SessionRequest["status"] = "requested";
   let scheduleEventId = 0;
   // needs_new_time can answer a change request on a booked visit, and that visit is still live.
-  const mayHaveVisit = existing.status === "scheduled" || existing.status === "change_requested" || existing.status === "needs_new_time";
+  const mayHaveVisit = existing.status === "scheduled" || existing.status === "change_requested" || existing.status === "needs_new_time" || existing.status === "awaiting_chef";
   const booked = mayHaveVisit && existing.scheduleEventId > 0 ? await getEvent(existing.scheduleEventId) : null;
   const liveVisit = booked && booked.status !== "cancelled" ? booked : null;
-  if (liveVisit?.status === "completed") return fail("Completed visits cannot be changed.", 409);
+  if (liveVisit && ["completed","shopping","in-progress"].includes(liveVisit.status)) return fail("This visit has started or finished. Contact Driftline to review any changes.", 409);
   if (liveVisit?.serviceDate && insideCancelWindow(liveVisit.serviceDate, liveVisit.startTime)) {
     await notifyOwnerLateChangeAttempt(liveVisit, who, "change");
     return fail(`This visit is less than 48 hours away. Please call or text Driftline at ${BUSINESS_PHONE} so we can work it out together.`, 409);
@@ -129,7 +142,7 @@ export async function POST(request: Request) {
     scheduleEventId = existing.scheduleEventId;
   }
   const releaseId = existing.status === "awaiting_chef" ? existing.scheduleEventId : 0;
-  const updated = await patchRequest(existing.id, { ...data, status, scheduleEventId, suggestedTimes: [], adminNote: "", remindedAt: "" }, existing.updatedAt, releaseId);
+  const updated = await patchRequest(existing.id, { ...data, status, scheduleEventId, suggestedTimes: [], adminNote: "", remindedAt: "" }, existing.updatedAt, releaseId, releaseId ? liveVisit?.updatedAt : undefined);
   if (!updated) return fail("The request or visit changed. Refresh and try again.", 409);
   if (releaseId) {
     const released = await getEvent(releaseId);

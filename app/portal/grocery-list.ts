@@ -1,6 +1,6 @@
 export type GroceryCategory = "Meat & seafood" | "Produce" | "Dairy & eggs" | "Grains & bakery" | "Pantry";
 export type GroceryItem = { key: string; name: string; quantity: number | null; unit: string; display: string; category: GroceryCategory; dishes: string[]; onHand?: boolean };
-type GroceryDish = { title: string; ingredients: string[]; servings?: number; portions?: number };
+type GroceryDish = { title: string; ingredients: string[]; servings?: number; recipeServings?: number; portions?: number };
 
 const fractions: Record<string, number> = { "¼": 0.25, "½": 0.5, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 0.125, "⅜": 0.375, "⅝": 0.625, "⅞": 0.875 };
 const units: Record<string, string> = {
@@ -97,7 +97,8 @@ function parse(raw: string): Parsed {
 const VOLUME: Record<string, number> = { tsp: 1, tbsp: 3, cup: 48 };
 
 function factor(dish: GroceryDish) {
-  const base = Math.max(1, dish.servings || 12), target = Math.max(1, dish.portions || base);
+  // The chef API supplies booked servings separately from the original recipe yield.
+  const base = Math.max(1, dish.recipeServings || dish.servings || 12), target = Math.max(1, dish.portions || dish.servings || base);
   return target / base;
 }
 /** Move tiny or huge volumes to the unit a cook would use (⅛ cup → 2 tbsp, ½ tbsp → 1½ tsp, 12 tbsp → ¾ cup). */

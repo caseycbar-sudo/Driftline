@@ -16,6 +16,8 @@ type Payment = {
   receiptUrl: string;
   createdAt: string;
   paidAt: string;
+  receiptNoticeState?:string;
+  invoiceNoticeState?:string;
 };
 type Billing = {
   configured: boolean;
@@ -33,7 +35,7 @@ const STATUS: Record<string, string> = {
   pending: "Waiting for a card",
   review: "Being checked by Driftline",
   processing: "Processing",
-  unknown: "Processing",
+  unknown: "Payment result not confirmed",
   failed: "Card declined",
   link_sent: "Ready to pay",
   canceled: "Cancelled",
@@ -151,7 +153,7 @@ export default function BillingPanel({ groceriesIncluded = false }: { groceriesI
         <span>PAYMENTS</span>
         <h2>Card &amp; receipts</h2>
         <p>
-          {billing.configured ? "For weekly meal prep, card charges are made after completed visits:" : "Online card payments are currently unavailable. Meal prep payment details:"} {groceriesIncluded ? "the price you saw when you scheduled it, with groceries included." : "the service price plus the grocery receipt."} {billing.configured ? " You will receive an email receipt." : ""}
+          {billing.configured ? "For weekly meal prep, card charges are made after completed visits:" : "Online card payments are currently unavailable. Meal prep payment details:"} {groceriesIncluded ? "the price you saw when you scheduled it, with groceries included." : "the service price plus the grocery receipt."} {billing.configured ? " Receipts are saved in your account. Email delivery may not be confirmed." : ""}
         </p>
       </div>
 
@@ -213,7 +215,7 @@ export default function BillingPanel({ groceriesIncluded = false }: { groceriesI
             <label className="billing-consent">
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
               <span>
-                Charge this card after each completed meal prep visit ({groceriesIncluded ? "the price shown when I schedule it, groceries included" : "service price plus groceries"}). I&apos;ll get a receipt each time and
+                Charge this card after each completed meal prep visit ({groceriesIncluded ? "the price shown when I schedule it, groceries included" : "service price plus groceries"}). My receipts will be saved in my account and I
                 can remove the card anytime.
               </span>
             </label>
@@ -246,6 +248,7 @@ export default function BillingPanel({ groceriesIncluded = false }: { groceriesI
                 <li key={p.id}>
                   <span>
                     {day(p.paidAt)} · {p.description}
+                    {p.kind==="visit_charge"&&["unknown","sending","pending"].includes(p.receiptNoticeState??"")?<small>Receipt email not confirmed. Your payment record is shown here.</small>:null}
                     {p.groceryCents ? (
                       <small>
                         {money(p.serviceCents)} service + {money(p.groceryCents)} groceries

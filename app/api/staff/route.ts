@@ -1,7 +1,31 @@
-import {NextResponse} from "next/server";
-import {requireStaffRole} from "../../staff-auth";
-import {isCrossSiteRequest} from "../../auth-core";
-import {listStaff,saveStaff,type StaffRole} from "../../../db/staff";
+import { NextResponse } from "next/server";
+import { requireStaffRole } from "../../staff-auth";
+import { isCrossSiteRequest } from "../../auth-core";
+import { createStaff, listStaff, updateStaff } from "../../../db/staff";
+import { parseStaffCommand } from "./staff-input";
+
 export const dynamic="force-dynamic";
-export async function GET(){if(!await requireStaffRole("admin"))return NextResponse.json({error:"Admin access required"},{status:403});return NextResponse.json(await listStaff())}
-export async function POST(request:Request){const raw=await request.json().catch(()=>null) as Record<string,unknown>|null;if(isCrossSiteRequest(request))return NextResponse.json({error:"Forbidden"},{status:403});if(!await requireStaffRole("admin"))return NextResponse.json({error:"Admin access required"},{status:403});if(!raw||typeof raw!=="object")return NextResponse.json({error:"We couldn't read that. Try again."},{status:400});const body=raw,email=String(body.email??"").trim().toLowerCase(),fullName=String(body.fullName??"").trim().slice(0,100),role=(body.role==="admin"?"admin":"chef") as StaffRole,status=body.status==="suspended"?"suspended":body.status==="invited"?"invited":"active",text=(key:string,limit=500)=>String(body[key]??"").trim().slice(0,limit);if(!email||!fullName)return NextResponse.json({error:"Name and email are required"},{status:400});return NextResponse.json(await saveStaff({email,fullName,role,status,phone:text("phone",40),jobTitle:text("jobTitle",80)||"Chef",hireDate:text("hireDate",10),emergencyContact:text("emergencyContact",200),foodHandlerExpires:text("foodHandlerExpires",10),foodManagerExpires:text("foodManagerExpires",10),adminNotes:text("adminNotes",2000)}),{status:201})}
+const forbidden=()=>NextResponse.json({error:"Admin access required"},{status:403});
+const noStore={"Cache-Control":"private, no-store"};
+export async function GET(){
+  if(!await requireStaffRole("admin"))return forbidden();
+  return NextResponse.json(await listStaff(),{headers:noStore});
+}
+export async function POST(request:Request){
+  if(isCrossSiteRequest(request))return NextResponse.json({error:"Forbidden"},{status:403});
+  const actor=await requireStaffRole("admin");
+  if(!actor)return forbidden();
+  const parsed=parseStaffCommand(await request.json().catch(()=>null));
+  if("error" in parsed)return NextResponse.json({error:parsed.error},{status:400});
+  const result=parsed.action==="create"
+    ? await createStaff(actor.email,parsed.input)
+    : await updateStaff(actor.email,parsed.input,parsed.expectedUpdatedAt);
+  if("staff" in result && result.staff)return NextResponse.json(result.staff,{status:parsed.action==="create"?201:200,headers:noStore});
+  const error="error" in result?result.error:"stale";
+  if(error==="forbidden")return forbidden();
+  if(error==="missing")return NextResponse.json({error:"That staff account does not exist. Refresh the roster."},{status:404});
+  if(error==="exists")return NextResponse.json({error:"That sign-in email already belongs to a staff account. Open the existing profile instead."},{status:409});
+  if(error==="applicant-review")return NextResponse.json({error:"Review the latest chef application first. Applicants need an approved decision before joining the roster, and reviewed classification, credentials, orientation and tax checklist before active chef access."},{status:409});
+  if(error==="last-admin")return NextResponse.json({error:"At least one active administrator must remain. Add or activate another administrator first."},{status:409});
+  return NextResponse.json({error:"This profile changed. Refresh the roster and review before saving again."},{status:409});
+}

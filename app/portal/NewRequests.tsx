@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { hasWaitedDay } from "../navigation-core";
 
 type Window = { date: string; from: string; to: string };
@@ -22,7 +22,7 @@ type Card = {
   currentVisit: { id: number; serviceDate: string; startTime: string; endTime: string; chef: string; chefEmail: string } | null;
   blocks: (Window & { starts: string[] })[];
 };
-type Waiting = { id: number; serviceDate: string; startTime: string; endTime: string; household: string; chef: string; chefEmail: string; chefResponse: string };
+type Waiting = { id: number; serviceDate: string; startTime: string; endTime: string; household: string; chef: string; chefEmail: string; chefResponse: string; updatedAt: string };
 type ChefChoice = { email: string; fullName: string; busy: boolean; clashWith: string[] };
 
 const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(cents / 100);
@@ -32,7 +32,7 @@ const clock = (t: string) => {
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 };
 
-export default function NewRequests() {
+export default function NewRequests({onChanged}:{onChanged?:()=>void}={}) {
   const [cards, setCards] = useState<Card[]>([]),
     [waiting, setWaiting] = useState<Waiting[]>([]),
     [error, setError] = useState(""),
@@ -42,7 +42,7 @@ export default function NewRequests() {
   const [oldOnly, setOldOnly] = useState(false);
   const [now, setNow] = useState(0);
   const [tick, setTick] = useState(0);
-  const load = useCallback(() => setTick((t) => t + 1), []);
+  const load = useCallback(() => {setTick(t=>t+1);onChanged?.()}, [onChanged]);
   useEffect(() => {
     let live = true;
     fetch("/api/admin/requests", { cache: "no-store" })
@@ -64,6 +64,12 @@ export default function NewRequests() {
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    const wake = () => { if (document.visibilityState === "visible") setTick(t=>t+1); };
+    window.addEventListener("focus",wake);
+    document.addEventListener("visibilitychange",wake);
+    return () => { window.removeEventListener("focus",wake); document.removeEventListener("visibilitychange",wake); };
+  }, []);
   const term = search.trim().toLowerCase();
   const matchingCards = cards.filter(card =>
     (status === "all" || card.status === status) &&
@@ -83,6 +89,7 @@ export default function NewRequests() {
             {cards.length ? `${cards.length} waiting for you` : "No new requests"}
           </h2>
         </div>
+        <button type="button" className="outline-btn" onClick={()=>setTick(t=>t+1)}>Refresh requests</button>
       </header>
       {error ? <p className="dispatch-error">{error}</p> : null}
       <div className="request-filters">
@@ -116,15 +123,20 @@ function RequestCard({ card, now, open, toggle, done }: { card: Card; now: numbe
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
 
+  const choiceSequence=useRef(0);
   async function choose(date: string, start: string, minutes = 180) {
+    const seq=++choiceSequence.current;
     const [h, m] = start.split(":").map(Number);
     const total = h * 60 + m + minutes;
     const end = `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
     setPick({ date, start, end });
-    setChef("");
-    setError("");
-    const response = await fetch(`/api/admin/requests?date=${date}&start=${start}&end=${end}&ignore=${card.currentVisit?.id ?? 0}`, { cache: "no-store" });
-    if (response.ok) setChefs(((await response.json()) as { chefs: ChefChoice[] }).chefs);
+    setChef("");setChefs([]);setError("");
+    try{
+      const response=await fetch(`/api/admin/requests?date=${date}&start=${start}&end=${end}&ignore=${card.currentVisit?.id??0}`,{cache:"no-store"});
+      if(!response.ok)throw Error("Could not check chef availability. Choose the time again.");
+      const data=await response.json() as {chefs:ChefChoice[]};
+      if(seq===choiceSequence.current)setChefs(data.chefs);
+    }catch(err){if(seq===choiceSequence.current)setError(err instanceof Error?err.message:"Could not check availability.");}
   }
 
   async function send(body: Record<string, unknown>) {
@@ -209,7 +221,7 @@ function RequestCard({ card, now, open, toggle, done }: { card: Card; now: numbe
                 <div className="request-chefs">
                   {chefs.map((option) => (
                     <label key={option.email} className={option.busy ? "busy" : ""}>
-                      <input type="radio" name={`chef-${card.id}`} checked={chef === option.email} onChange={() => setChef(option.email)} /> {option.fullName}
+                      <input type="radio" name={`chef-${card.id}`} checked={chef === option.email} disabled={option.busy} onChange={() => setChef(option.email)} /> {option.fullName}
                       {option.busy ? ` (booked: ${option.clashWith.join(", ")})` : " (free)"}
                     </label>
                   ))}
@@ -219,12 +231,12 @@ function RequestCard({ card, now, open, toggle, done }: { card: Card; now: numbe
               )}
               <button
                 className="primary-action"
-                disabled={busy || !chef}
-                onClick={() => send({ action: "approve", date: pick.date, startTime: pick.start, chefEmail: chef, note, force: chefs.find((x) => x.email === chef)?.busy === true })}
+                disabled={busy || !chef || chefs.find(x=>x.email===chef)?.busy===true}
+                onClick={() => send({ action: "approve", date: pick.date, startTime: pick.start, chefEmail: chef, note })}
               >
                 {busy ? "Saving…" : "Approve and send to chef"}
               </button>
-              <p className="request-hint">The chef gets an email and has to accept. The customer is told once the chef accepts.</p>
+              <p className="request-hint">Approval assigns the visit for chef acceptance. It is not confirmed to the customer until the chef accepts. Check notification status if delivery is uncertain.</p>
             </section>
           ) : null}
           <section>
@@ -260,41 +272,28 @@ function RequestCard({ card, now, open, toggle, done }: { card: Card; now: numbe
 }
 
 function WaitingRow({ visit, done }: { visit: Waiting; done: () => void }) {
-  const [chefs, setChefs] = useState<ChefChoice[]>([]),
-    [show, setShow] = useState(false),
-    [error, setError] = useState("");
-  async function toggle() {
-    setShow(!show);
-    if (!show) {
-      const response = await fetch(`/api/admin/requests?date=${visit.serviceDate}&start=${visit.startTime}&end=${visit.endTime}&ignore=${visit.id}`, { cache: "no-store" });
-      if (response.ok) setChefs(((await response.json()) as { chefs: ChefChoice[] }).chefs);
-    }
+  const [chefs,setChefs]=useState<ChefChoice[]>([]),[show,setShow]=useState(false),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+  async function toggle(){
+    setShow(!show);if(show)return;setChefs([]);setError("");setBusy(true);
+    try{const response=await fetch(`/api/admin/requests?date=${visit.serviceDate}&start=${visit.startTime}&end=${visit.endTime}&ignore=${visit.id}`,{cache:"no-store"});
+      if(!response.ok)throw Error("Could not verify availability. Refresh and retry.");
+      setChefs(((await response.json()) as {chefs:ChefChoice[]}).chefs);
+    }catch(e){setError(e instanceof Error?e.message:"Could not verify availability.");}finally{setBusy(false)}
   }
-  async function reassign(chefEmail: string, force: boolean) {
-    setError("");
-    const response = await fetch("/api/admin/requests", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "reassign", eventId: visit.id, chefEmail, force }) });
-    const data = (await response.json()) as { error?: string };
-    if (!response.ok) return setError(data.error || "That didn't save.");
-    setShow(false);
-    done();
+  async function reassign(chefEmail:string){
+    if(busy)return;setError("");setBusy(true);
+    try{const response=await fetch("/api/admin/requests",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"reassign",eventId:visit.id,chefEmail,expectedUpdatedAt:visit.updatedAt})});
+      const data=(await response.json().catch(()=>({}))) as {error?:string};
+      if(!response.ok)throw Error(data.error||"Assignment could not be verified. Refresh before trying again.");
+      setShow(false);done();
+    }catch(e){setError(e instanceof Error?e.message:"Assignment could not be verified.");}
+    finally{setBusy(false)}
   }
-  const declined = !visit.chefEmail;
-  return (
-    <div className="request-wait-row">
-      <span>
-        <strong>{visit.household}</strong> {day(visit.serviceDate)}, {clock(visit.startTime)} · {declined ? "needs a chef" : `waiting on ${visit.chef}`}
-      </span>
-      <button onClick={toggle}>{declined ? "Choose chef" : "Pick someone else"}</button>
-      {show ? (
-        <div className="request-chefs">
-          {chefs.map((c) => (
-            <button key={c.email} onClick={() => reassign(c.email, c.busy)}>
-              {c.fullName} {c.busy ? "(booked)" : "(free)"}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {error ? <p className="dispatch-error">{error}</p> : null}
-    </div>
-  );
+  const declined=!visit.chefEmail;
+  return <div className="request-wait-row">
+    <span><strong>{visit.household}</strong> {day(visit.serviceDate)}, {clock(visit.startTime)} · {declined?"needs a chef":`waiting on ${visit.chef}`}</span>
+    <button type="button" disabled={busy} onClick={toggle}>{declined?"Choose chef":"Pick someone else"}</button>
+    {show?<div className="request-chefs">{chefs.map(c=><button key={c.email} type="button" disabled={busy||c.busy} onClick={()=>void reassign(c.email)}>{c.fullName} {c.busy?"(booked)":"(free)"}</button>)}</div>:null}
+    {error?<p className="dispatch-error" role="alert">{error}</p>:null}
+  </div>;
 }

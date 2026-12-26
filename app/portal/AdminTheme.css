@@ -1,0 +1,195 @@
+/* Owner workspace only. Same visual family as public Driftline, with readable
+   controls and explicit operational status, without styling chef/customer pages. */
+.ops-admin{
+  --ops-navy:#122e3c;--ops-deep:#0c2330;--ops-ink:#173440;--ops-muted:#3c5662;
+  --ops-paper:#fff;--ops-bg:#eef3f5;--ops-line:#aabdc6;--ops-warm:#ebd9b8;
+  background:var(--ops-bg);color:var(--ops-ink);font-size:14px
+}
+.ops-admin .portal-top{background:var(--ops-navy);color:#fff;border-color:#526b76;gap:18px}
+.ops-admin .portal-brand{width:auto;flex:none}
+.ops-admin .portal-brand .driftline-master-logo{width:104px;background:none;display:block;height:auto}
+.ops-admin .portal-brand .driftline-master-logo img{width:100%;height:auto;display:block}
+.ops-admin .staff-role-label{font-size:14px;line-height:1.2;color:var(--ops-warm);font-weight:700;white-space:nowrap}
+.ops-admin .staff-home-link,.ops-admin .staff-signout{font-size:13px;color:#fff;white-space:nowrap;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.ops-admin .staff-signout{padding:0 12px;border:1px solid #7d98a2;border-radius:3px}
+.ops-admin .staff-home-link:hover,.ops-admin .staff-signout:hover{color:var(--ops-warm);text-decoration:underline}
+.ops-admin .portal-user>span{background:#294b5b;border:1px solid #7794a0;color:#fff;font-size:12px}
+.ops-admin .portal-user strong{font-size:14px;color:#fff}
+.ops-admin .portal-user small{font-size:12px;color:#c4d4dc}
+.ops-admin .portal-side{background:var(--ops-deep)}
+.ops-admin .side-title small{font-size:10px;color:var(--ops-warm)}
+.ops-admin .side-title strong{font:23px Georgia;color:#fff}
+.ops-admin .portal-side nav button{font-size:14px;min-height:46px;border-radius:3px;border-left:3px solid transparent;color:#e3edf0;padding:10px 12px}
+.ops-admin .portal-side nav button:hover{background:#294b5b;color:#fff}
+.ops-admin .portal-side nav button.active{background:#294b5b;border-left-color:var(--ops-warm);color:#fff;font-weight:700}
+.ops-admin .p-icon{color:#aec4ce;font-size:16px}
+.ops-admin .portal-main{min-width:0}
+.ops-admin .page-head{background:#fff;height:auto;min-height:96px;gap:18px;padding:22px 30px;border-color:#bacbd3}
+.ops-admin .page-head h1{font:normal 36px/1.15 Georgia;color:var(--ops-navy);margin:0}
+.ops-admin .page-head p{font-size:14px;line-height:1.5;color:var(--ops-muted)}
+.ops-admin .page-head>div{min-width:0}
+.ops-admin .page-body{min-width:0}
+.ops-admin :is(.p-card,.dispatch-group,.dispatch-state,.request-inbox,.ops-calendar,.day-agenda,.owner-card,.pc-lead-layout>section,.staff-roster){background:#fff;border-color:#b3c5ce}
+.ops-admin :is(.request-card,.owner-note,.request-filters,.schedule-form-grid,.customer-dish-picker){background:#fff;border-color:#c0ced5}
+.ops-admin :is(.request-body,.request-wait,.request-waiting) small{color:#3c5662;font-size:12px}
+.ops-admin .request-tag{background:#f1e6d2;color:#70582f;border-radius:3px}
+.ops-admin .request-hint,.ops-admin .dispatch-visit small,.ops-admin .dispatch-visit p,.ops-admin .dispatch-group time span{color:#3c5662;font-size:13px}
+.ops-admin .request-summary{padding:14px;gap:10px;min-height:48px;font-size:14px}
+.ops-admin .request-inbox>header h2,.ops-admin .dispatch-group>header h2{font:normal 24px Georgia;color:var(--ops-navy)}
+.ops-admin .dispatch-group>header span,.ops-admin .dispatch-group label{font-size:12px;color:#3c5662}
+.ops-admin .dispatch-visit h3{font:normal 18px Georgia;color:var(--ops-navy)}
+.ops-admin .dispatch-group time strong{font:normal 16px Georgia;color:var(--ops-navy)}
+.ops-admin .calendar-summary>div{background:#fff;border-color:#b3c5ce}
+.ops-admin .calendar-summary small,.ops-admin .calendar-summary span{font-size:12px;color:#3c5662}
+.ops-admin .calendar-summary strong{color:var(--ops-navy)}
+.ops-admin :is(.calendar-add,.primary-action,.owner-primary,.schedule-save,.dispatch-state button,.dispatch-no-chefs button,.staff-add,.staff-profile-save,.lead-actions .primary){background:var(--ops-navy);border-color:var(--ops-navy);color:#fff;min-height:44px;padding:10px 15px;font-size:14px;border-radius:3px}
+.ops-admin :is(.calendar-add,.primary-action,.owner-primary,.schedule-save,.dispatch-state button,.staff-add):hover:not(:disabled){background:#294b5b;border-color:#294b5b}
+.ops-admin :is(.request-block button.on,.cookbook-sides button.active,.segmented button.active){background:var(--ops-navy);color:#fff;border-color:var(--ops-navy)}
+.ops-admin :is(.request-actions button,.request-block button,.request-wait-row button,.request-form button,.dispatch-group article>button,.outline-btn){min-height:44px;border-color:#8196a0;color:var(--ops-navy);font-size:13px;border-radius:3px}
+.ops-admin .request-block button.on{color:#fff}
+.ops-admin :is(input:not([type=checkbox]):not([type=radio]),select,textarea){border-color:#8196a0;color:var(--ops-ink);background:#fff;min-height:44px;font-size:16px}
+.ops-admin :is(input,textarea)::placeholder{color:#546b76;opacity:1}
+.ops-admin input[type=checkbox],.ops-admin input[type=radio]{accent-color:var(--ops-navy)}
+.ops-admin .request-chefs label{min-height:44px;display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.ops-admin .request-chefs label.busy{color:#755728}
+.ops-admin :is(button,a,input,select,textarea,summary):focus-visible{outline:3px solid #c38d32;outline-offset:3px}
+.ops-admin :is(button,select):disabled{opacity:.65;cursor:not-allowed}
+.ops-admin :is(.dispatch-error,.schedule-form-error,.request-alert){background:#fff0ee;color:#842c25;border-color:#9f4136;line-height:1.5;font-size:14px}
+.ops-admin .dispatch-refresh{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ops-admin .ops-status-message{border-left:4px solid #426f5d;background:#f1f7f4;color:#224a3c;padding:12px;font-size:14px}
+.ops-admin .linked-visit-help{color:#3c5662;font-size:13px;line-height:1.5}
+.ops-admin .linked-visit-tools{display:flex;gap:8px;flex-wrap:wrap}
+.ops-admin .linked-visit-tools button{min-height:44px;font-size:13px}
+.ops-admin .linked-visit-tools button.danger{color:#842c25;border-color:#a75a50;background:#fff}
+.ops-admin .ops-booking-fields{min-width:0;border:0;margin:0;padding:0}
+.ops-admin .ops-booking-fields:disabled{opacity:.8}
+.ops-admin .ops-linked-note{background:#eef3f5;border-left:4px solid #294b5b;padding:12px;color:#173440;font-size:14px;line-height:1.5}
+.ops-admin .ops-calendar>header button,.ops-admin .day-agenda>header button{min-height:44px;min-width:44px;border-color:#8196a0}
+.ops-admin .weekday-row{background:#e7eef2;border-color:#b3c5ce}
+.ops-admin .weekday-row b{font-size:11px;color:#3c5662}
+.ops-admin .month-grid>button.selected{background:#e7eef2;box-shadow:inset 0 0 0 2px #122e3c}
+.ops-admin .month-grid>button.today>strong{background:#122e3c;color:white}
+.ops-admin .event-dot{background:#e7eef2;color:#173440;border-color:#294b5b;font-size:11px}
+.ops-admin .event-dot.in-progress,.ops-admin .event-dot.shopping{background:#f1e6d2;color:#70582f;border-color:#a67f42}
+.ops-admin .event-dot.completed{background:#edf2f4;color:#3c5662;border-color:#8196a0}
+.ops-admin .real-status{font-size:12px}
+.ops-admin .schedule-modal form{background:#fff;color:var(--ops-ink);border-color:#8196a0}
+.ops-admin .schedule-modal h2{color:#122e3c}
+.ops-admin .schedule-close{min-height:44px;min-width:44px}
+@media(max-width:1000px) and (min-width:701px){
+ .ops-admin{padding-left:158px}
+ .ops-admin .portal-side{width:158px;padding:16px 9px}
+ .ops-admin .portal-side nav button,.ops-admin .portal-side nav button.active,.ops-admin .portal-side nav button:not(.active){font-size:13px;justify-content:flex-start;padding:9px 7px}
+ .ops-admin .side-title{display:block;font-size:12px;padding:0 7px 16px}
+ .ops-admin .side-title strong{font-size:18px}
+ .ops-admin .dispatch-group>div>article{min-width:0;grid-template-columns:1fr 1fr}
+ .ops-admin .dispatch-group>div>article>.dispatch-visit{grid-column:1/-1}
+}
+@media(max-width:700px){
+ .ops-admin{padding:64px 0 calc(112px + env(safe-area-inset-bottom))}
+ .ops-admin .portal-top{height:64px;gap:10px;padding:0 12px}
+ .ops-admin .portal-brand .driftline-master-logo{width:82px}
+ .ops-admin .staff-role-label{font-size:13px;margin-right:auto;white-space:normal}
+ .ops-admin .staff-home-link{display:none}
+ .ops-admin .staff-signout{min-height:44px;padding:0 10px;font-size:12px}
+ .ops-admin .portal-user{display:none}
+ .ops-admin .portal-side{height:calc(106px + env(safe-area-inset-bottom));padding:5px 5px calc(5px + env(safe-area-inset-bottom));background:#0c2330}
+ .ops-admin .portal-side nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;overflow:visible}
+ .ops-admin .portal-side nav button,.ops-admin .portal-side nav button.active,.ops-admin .portal-side nav button:not(.active){font-size:12px!important;min-height:46px;gap:2px;padding:4px;display:grid;place-items:center;border-left:0;border-top:2px solid transparent;white-space:normal;line-height:1.1}
+ .ops-admin .portal-side nav button.active{border-top-color:var(--ops-warm)}
+ .ops-admin .p-icon{font-size:15px}
+ .ops-admin .page-head{padding:18px 14px;min-height:0;align-items:flex-start;flex-wrap:wrap;gap:10px}
+ .ops-admin .page-head h1{font-size:29px}
+ .ops-admin .page-head p{font-size:14px}
+ .ops-admin .page-body{padding:12px;gap:14px}
+ .ops-admin .request-summary>span:last-of-type{font-size:13px}
+ .ops-admin .request-summary{align-items:flex-start;flex-wrap:wrap}
+ .ops-admin .dispatch-group>div>article{min-width:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .ops-admin .dispatch-group>div>article>.dispatch-visit,.ops-admin .dispatch-group>div>article>.linked-visit-tools{grid-column:1/-1}
+ .ops-admin .dispatch-group>div>article>label{min-width:0}
+ .ops-admin .schedule-modal form{max-width:100%;margin:0}
+ .ops-admin .weekday-row b{font-size:9px;padding:7px 0}
+}
+
+.ops-admin .ops-booking-fields{border:0;padding:0;margin:0;min-width:0}
+.ops-admin .ops-booking-fields:disabled{opacity:.84}
+body:has(.ops-admin) .account-badge{display:none}
+
+/* The older global brand-refresh stylesheet has !important staff rules.
+   Keep these overrides limited to the Owner workspace. */
+.portal.ops-admin{background:#eef3f5!important;color:#173440!important;padding-top:78px!important}
+.ops-admin .portal-top{background:#122e3c!important;color:#fff!important;height:78px!important}
+.ops-admin .portal-brand{width:auto!important}
+.ops-admin .portal-side{background:#0c2330!important;top:78px}
+.ops-admin .portal-side nav button.active{color:#fff!important;border-left-color:#ebd9b8!important}
+.ops-admin .staff-role-label{background:transparent;color:#ebd9b8;font-size:13px;letter-spacing:0;padding:0}
+.ops-admin .staff-signout{background:transparent!important;color:#fff!important;text-decoration:none!important}
+.ops-admin .staff-signout:hover,.ops-admin .staff-signout:focus-visible{background:#fff!important;color:#122e3c!important}
+.ops-admin .primary-action{background:#122e3c!important;border-color:#122e3c!important;color:#fff!important}
+.ops-admin .primary-action:hover:not(:disabled){background:#294b5b!important;border-color:#294b5b!important}
+.ops-admin .request-filters input:not([type=checkbox]),.ops-admin .request-filters select{border:1px solid #8196a0!important;border-radius:3px;min-width:0;width:100%;padding:8px 10px}
+.ops-admin .request-filters label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px}
+.ops-admin .request-filters label:has(input[type=checkbox]) input{flex:none;min-width:18px;min-height:18px;width:18px}
+.ops-admin .request-filters label{min-width:0}
+.ops-admin .billing-tools{grid-template-columns:minmax(0,1fr)}
+.ops-admin .billing-tools>*{min-width:0;overflow-wrap:anywhere}
+.ops-admin .billing-list li>div:first-child{min-width:0}
+.ops-admin .billing-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ops-admin .billing-row-actions button{min-height:44px}
+.ops-admin .billing-link-form input{min-width:0}
+.ops-admin .billing-link-form .money-field{min-width:0}
+@media(max-width:700px){
+ .portal.ops-admin{padding-top:64px!important}
+ .ops-admin .portal-top{height:64px!important}
+ .ops-admin .portal-side{top:auto}
+ .ops-admin .portal-side nav button.active{border-left-color:transparent!important;border-top-color:#ebd9b8!important}
+ .ops-admin .staff-role-label{display:block;min-width:0;overflow-wrap:anywhere}
+ .ops-admin .staff-signout{flex:none}
+ .ops-admin .billing-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px}
+ .ops-admin .billing-stats small{font-size:10px;letter-spacing:.04em}
+ .ops-admin .billing-list li{padding:10px}
+}
+.ops-admin .schedule-modal{align-items:start;justify-items:center}
+.ops-admin .schedule-modal form{width:min(680px,100%);max-width:100%;min-width:0;box-sizing:border-box}
+.ops-admin .schedule-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ops-admin .schedule-modal label{min-width:0;max-width:100%;font-size:12px;color:#3c5662;letter-spacing:.04em}
+.ops-admin .schedule-modal :is(input,textarea,select){box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+.ops-admin .schedule-modal .meal-choice-controls>label{min-width:0;flex:1 1 132px}
+.ops-admin .schedule-modal .schedule-close{z-index:1}
+@media(max-width:700px){
+ .ops-admin .schedule-modal{padding:0}
+ .ops-admin .schedule-modal form{width:100%;max-width:100%;padding:28px 16px;overflow-wrap:anywhere}
+ .ops-admin .schedule-form-grid{grid-template-columns:minmax(0,1fr)}
+ .ops-admin .schedule-modal .customer-dish-picker{min-width:0}
+ .ops-admin .schedule-modal .meal-choice-controls>label{flex:1 1 120px}
+}
+.ops-admin .price-row>*{min-width:0;max-width:100%}
+.ops-admin .price-row label{min-width:0;white-space:normal;flex-wrap:wrap;overflow-wrap:anywhere}
+.ops-admin .price-row label small{white-space:normal;max-width:100%;flex:1 1 100%}
+.ops-admin .price-row :is(input,select,.money-field){min-width:0;max-width:100%}
+.ops-admin .price-row .money-field input{min-width:0;width:100%;flex:1}
+.ops-admin .request-inbox{margin-bottom:0}
+.ops-admin .request-inbox>header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.ops-admin .request-inbox>header h2{margin:2px 0}
+@media(max-width:700px){
+ .ops-admin .price-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ops-admin .price-row.pc{grid-template-columns:minmax(0,1fr)}
+ .ops-admin .price-row.pc label{display:flex}
+ .ops-admin .price-row.pc label .money-field{flex:none;width:min(150px,100%)}
+}
+
+.ops-admin .staff-password-link{min-height:44px;display:inline-flex;align-items:center;font-size:13px;color:#fff;text-decoration:underline;white-space:nowrap;padding:0 8px}
+@media(max-width:430px){.ops-admin .staff-role-label{font-size:12px;letter-spacing:0;max-width:90px}.ops-admin .staff-password-link{padding:0 3px;font-size:12px}.ops-admin .portal-top{gap:7px}}
+@media(max-width:340px){.ops-admin .staff-role-label{display:none}.ops-admin .portal-brand{margin-right:auto}}
+
+/* Staff and billing have closely related workflows rather than extra mobile tabs. */
+.ops-admin .ops-area-switcher{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border-bottom:1px solid #b3c5ce;padding:12px 30px}
+.ops-admin .ops-area-switcher>span{font-size:12px;color:#3c5662;font-weight:700;letter-spacing:.04em;margin-right:5px}
+.ops-admin .ops-area-switcher button{min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:8px 14px;background:white;color:#122e3c;border:1px solid #8196a0;border-radius:4px;font:700 13px Arial;cursor:pointer}
+.ops-admin .ops-area-switcher button[aria-pressed=true]{background:#122e3c;border-color:#122e3c;color:#fff}
+@media(max-width:700px){.ops-admin .ops-area-switcher{padding:8px 12px;gap:6px}.ops-admin .ops-area-switcher>span{flex:1 1 100%}.ops-admin .ops-area-switcher button{flex:1 1 120px;font-size:13px;padding:7px 8px}}
+.ops-admin .accounting-ledger{padding:24px 30px;max-width:1120px}
+.ops-admin .accounting-ledger header h2{font:400 32px/1.15 Georgia,serif;color:#122e3c}
+.ops-admin .accounting-ledger header p{max-width:760px;color:#3c5662}
+.ops-admin .accounting-ledger .acct-range :is(label,input){min-width:0}
+@media(max-width:700px){.ops-admin .accounting-ledger{padding:14px 12px}.ops-admin .accounting-ledger header h2{font-size:28px}}

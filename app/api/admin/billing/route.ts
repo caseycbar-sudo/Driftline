@@ -3,7 +3,7 @@ import { requireStaffRole } from "../../../staff-auth";
 import { isCrossSiteRequest, normalizeEmail } from "../../../auth-core";
 import { claimPayment, getBillingProfile, getPayment, listPayments, listUnbilledVisits } from "../../../../db/payments";
 import { getCustomer, listCustomers } from "../../../../db/customers";
-import { approveHeldCharge, chargeCompletedVisit, forCurrentSquare, refreshPayLink, resolveByHand, runVisitCharge, sendPayLink } from "../../../billing";
+import { approveHeldCharge, chargeCompletedVisit, forCurrentSquare, refreshPayLink, recoverPaymentNotice, resolveByHand, runVisitCharge, sendPayLink } from "../../../billing";
 import { deletePaymentLink, squareConfig } from "../../../square";
 import { parseMoneyCents } from "../../../billing-core";
 
@@ -79,6 +79,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ result: await approveHeldCharge(id), payment: await getPayment(id) });
   }
   if (action === "check") return NextResponse.json({ payment: await refreshPayLink(id) });
+  if(action==="notice"){const result=await recoverPaymentNotice(id);return result.ok?NextResponse.json(result):NextResponse.json({error:result.error},{status:409});}
   if (action === "mark_paid" || action === "mark_failed") {
     const result = await resolveByHand(id, action === "mark_paid" ? "paid" : "failed");
     return result.ok ? NextResponse.json(result) : NextResponse.json({ error: result.error }, { status: 409 });
@@ -91,6 +92,7 @@ export async function POST(request: Request) {
       // Keep the link blocking other charges until Square confirms deletion.
       const fresh = await refreshPayLink(id);
       if (fresh?.status === "paid") return NextResponse.json({ error: "This invoice was just paid, so it can't be cancelled." }, { status: 409 });
+      if(fresh?.status!=="link_sent")return NextResponse.json({error:"Current invoice state could not be verified. Reconcile before cancellation."},{status:409});
       const deleted = payment.squareLinkId ? await deletePaymentLink(payment.squareLinkId).catch(() => null) : null;
       if (!deleted?.ok) return NextResponse.json({ error: "Square did not confirm the link was disabled. Reconcile it before issuing another charge." }, { status: 409 });
       const settled = await refreshPayLink(id, true);

@@ -225,6 +225,25 @@ export function oregonInstant(date: string, time: string): number {
   return ms;
 }
 
+/** Reject nonexistent or ambiguous overnight times instead of silently picking a DST occurrence. */
+export function validOregonTime(date:string,time:string):boolean {
+  if(!isRealDate(date)||!TIME.test(time)) return false;
+  const instant=oregonInstant(date,time);
+  const fmt=new Intl.DateTimeFormat("en-CA",{timeZone:ZONE,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+  const wanted=date+"T"+time;
+  const render=(ms:number)=>{const p=Object.fromEntries(fmt.formatToParts(ms).map(x=>[x.type,x.value]));return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`};
+  return render(instant)===wanted && render(instant-3600000)!==wanted && render(instant+3600000)!==wanted;
+}
+
+export function validOregonInterval(date:string,start:string,end:string):boolean {
+  if(!validOregonTime(date,start)||!validOregonTime(date,end)||end<=start)return false;
+  return oregonInstant(date,end)-oregonInstant(date,start)===(minutes(end)-minutes(start))*60000;
+}
+
+export function approvalInsideWindow(windows:readonly TimeWindow[],date:string,start:string,end:string,now=Date.now()):boolean {
+  return validOregonInterval(date,start,end) && oregonInstant(date,start)>now && windows.some(w=>w.date===date&&w.from<=start&&w.to>=end);
+}
+
 const oregonDate = (ms: number) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
 
@@ -268,7 +287,7 @@ export function parseWindows(input: unknown, now = Date.now(), unavailable: read
       from = text(item?.from, 5),
       to = text(item?.to, 5);
     if (!isRealDate(date)) return { ok: false, error: "Pick a valid date for each range." };
-    if (!TIME.test(from) || !TIME.test(to)) return { ok: false, error: "Pick a start and end time for each range." };
+    if (!validOregonInterval(date,from,to)) return { ok: false, error: "Pick a valid same-day start and end time for each range." };
     if (minutes(to) - minutes(from) < MIN_WINDOW_MINUTES) return { ok: false, error: "Each range needs at least 3 hours, so your chef has room to cook." };
     if (oregonInstant(date, from) < now + MIN_LEAD_HOURS * 3_600_000) {
       return { ok: false, error: `We need at least 48 hours' notice. The earliest date is ${earliestDate(now)}.` };
@@ -357,7 +376,7 @@ export function parseApproval(body: Record<string, unknown>): { ok: true; date: 
   if (minutesLong < 60 || minutesLong > 240) return { ok: false, error: "A visit runs one to four hours." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(chefEmail)) return { ok: false, error: "Choose a chef." };
   const endTime = addMinutes(startTime, minutesLong);
-  if (endTime <= startTime) return { ok: false, error: "That visit runs past midnight." };
+  if (!validOregonInterval(date,startTime,endTime)) return { ok: false, error: "Pick a valid same-day visit time; it cannot cross midnight or a clock change." };
   return { ok: true, date, startTime, endTime, chefEmail };
 }
 

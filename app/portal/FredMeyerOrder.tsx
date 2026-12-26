@@ -9,14 +9,21 @@ type Product = { soldBy?: string; upc: string; categories?: string[]; descriptio
 type Row = { key: string; need: GroceryItem; product: Product | null; options: Product[]; quantity: number; include: boolean; remembered: boolean };
 
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
-// Small amounts of spices, salt and oil are usually already in the kitchen.
-const probablyOnHand = (i: GroceryItem) => Boolean(i.onHand) || (i.category === "Pantry" && (i.unit === "tsp" || i.unit === "tbsp" || /\b(salt|pepper|oil|vinegar)\b/i.test(i.name)));
+const probablyOnHand = (i:GroceryItem) => Boolean(i.onHand) || (i.category==="Pantry" && (i.unit==="tsp" || i.unit==="tbsp" || /\b(salt|pepper|oil|vinegar)\b/i.test(i.name)));
+
 
 /**
  * Turn a visit's shopping list into a Fred Meyer Warrenton pickup order: match each
  * item to a product, adjust, and add everything to the linked Fred Meyer cart.
  */
-export default function FredMeyerOrder({ items, allItems, title = "Order at Fred Meyer" }: { items: GroceryItem[]; allItems?: GroceryItem[]; title?: string }) {
+type OrderProps={items:GroceryItem[];allItems?:GroceryItem[];title?:string;confirmedNeeds?:boolean};
+export default function FredMeyerOrder(props:OrderProps) {
+  // A changed grocery list invalidates old matched products and quantities,
+  // including the admin calendar's use of this shared component.
+  const key=JSON.stringify([props.items,props.allItems]);
+  return <FredMeyerOrderPanel key={key} {...props}/>;
+}
+function FredMeyerOrderPanel({ items, allItems, title = "Order at Fred Meyer", confirmedNeeds=false }: OrderProps) {
   const full = allItems ?? items;
   const [wholeList, setWholeList] = useState(false);
   const toOrder = wholeList ? full : items;
@@ -74,7 +81,7 @@ export default function FredMeyerOrder({ items, allItems, title = "Order at Fred
       const data = (await response.json()) as { results?: Omit<Row, "need" | "include">[]; error?: string };
       if (!response.ok || !data.results) throw new Error(data.error || "Couldn't reach Fred Meyer.");
       const byKey = new Map(full.map((i) => [i.key, i]));
-      setRows(data.results.map((r) => ({ ...r, need: byKey.get(r.key)!, include: Boolean(r.product) && !probablyOnHand(byKey.get(r.key)!) })));
+      setRows(data.results.map((r) => ({ ...r, need: byKey.get(r.key)!, include: Boolean(r.product) && !(confirmedNeeds?byKey.get(r.key)?.onHand:probablyOnHand(byKey.get(r.key)!)) })));
     } catch (e) {
       setMessage({ kind: "error", text: e instanceof Error ? e.message : "Couldn't reach Fred Meyer." });
     }
@@ -128,7 +135,7 @@ export default function FredMeyerOrder({ items, allItems, title = "Order at Fred
       {!rows.length ? (
         <>
           {toOrder.length ? (
-            <button type="button" className="fm-primary" onClick={match} disabled={busy === "match"}>
+            <button type="button" className="fm-primary" onClick={match} disabled={Boolean(busy)}>
               {busy === "match" ? "Finding products…" : `Match ${toOrder.length} ${toOrder.length === 1 ? "item" : "items"} at Fred Meyer`}
             </button>
           ) : (
@@ -148,7 +155,7 @@ export default function FredMeyerOrder({ items, allItems, title = "Order at Fred
             {rows.map((row) => (
               <li key={row.key} className={row.include ? "" : "off"}>
                 <label className="fm-check">
-                  <input type="checkbox" checked={row.include} disabled={!row.product} onChange={(e) => update(row.key, { include: e.target.checked })} />
+                  <input type="checkbox" checked={row.include} disabled={!row.product||Boolean(busy)} onChange={(e) => update(row.key, { include: e.target.checked })} />
                 </label>
                 {row.product?.image ? <img src={row.product.image} alt="" loading="lazy" /> : <span className="fm-noimg" />}
                 <div className="fm-info">
@@ -167,7 +174,7 @@ export default function FredMeyerOrder({ items, allItems, title = "Order at Fred
                     {row.product?.aisle ? ` · ${row.product.aisle}` : ""}
                     {row.product?.soldBy?.toUpperCase() === "WEIGHT" ? ` · sold by weight, each one averages about ${averagePackLb(row.need.category)} lb` : ""}
                   </span>
-                  <button type="button" className="fm-link" onClick={() => { setSwapping(swapping === row.key ? null : row.key); setQuery(""); setResults([]); }}>
+                  <button type="button" className="fm-link" disabled={Boolean(busy)} onClick={() => { setSwapping(swapping === row.key ? null : row.key); setQuery(""); setResults([]); }}>
                     {swapping === row.key ? "Close" : "Change product"}
                   </button>
                   {swapping === row.key ? (
@@ -186,9 +193,9 @@ export default function FredMeyerOrder({ items, allItems, title = "Order at Fred
                   ) : null}
                 </div>
                 <div className="fm-qty">
-                  <button type="button" aria-label="One fewer" onClick={() => update(row.key, { quantity: Math.max(1, row.quantity - 1) })}>−</button>
+                  <button type="button" aria-label="One fewer" disabled={Boolean(busy)} onClick={() => update(row.key, { quantity: Math.max(1, row.quantity - 1) })}>−</button>
                   <b>{row.quantity}</b>
-                  <button type="button" aria-label="One more" onClick={() => update(row.key, { quantity: Math.min(50, row.quantity + 1) })}>+</button>
+                  <button type="button" aria-label="One more" disabled={Boolean(busy)} onClick={() => update(row.key, { quantity: Math.min(50, row.quantity + 1) })}>+</button>
                 </div>
               </li>
             ))}

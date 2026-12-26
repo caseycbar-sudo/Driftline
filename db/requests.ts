@@ -65,32 +65,39 @@ function map(row: Record<string, unknown>): SessionRequest {
 
 export type NewRequest = Pick<SessionRequest, "recipeIds" | "dishes" | "people" | "packageName" | "priceCents" | "address" | "city" | "windows" | "accessNotes" | "kitchenNotes">;
 
-export async function createRequest(email: string, data: NewRequest) {
-  const now = new Date().toISOString();
-  const result = await database()
-    .prepare(
-      `INSERT INTO session_requests
+const REQUEST_RETRY_MS = 2 * 60_000;
+const sameRequest = `lower(customer_email)=? AND status IN ('requested','awaiting_chef') AND created_at >= ?
+  AND recipe_ids=? AND dishes=? AND people=? AND package_name=? AND price_cents=?
+  AND address=? AND city=? AND windows=? AND access_notes=? AND kitchen_notes=?`;
+const requestValues = (data:NewRequest) => [
+  JSON.stringify(data.recipeIds), JSON.stringify(data.dishes), data.people, data.packageName,
+  data.priceCents, data.address, data.city, JSON.stringify(data.windows), data.accessNotes, data.kitchenNotes,
+] as const;
+
+export async function findRecentRequest(email:string,data:NewRequest,now=Date.now()) {
+  const row=await database().prepare(`SELECT * FROM session_requests WHERE ${sameRequest} ORDER BY id DESC LIMIT 1`)
+    .bind(email.toLowerCase(),new Date(now-REQUEST_RETRY_MS).toISOString(),...requestValues(data)).first<Record<string,unknown>>();
+  return row?map(row):null;
+}
+
+/** A double tap/network retry can reuse only the same customer's exact recent pending request.
+ * The write itself checks uniqueness in the same SQL statement, so simultaneous POSTs cannot both insert.
+ */
+export async function createRequest(email: string, data: NewRequest):Promise<SessionRequest & {newlyCreated:boolean}> {
+  const db=database(),nowMs=Date.now(),now=new Date(nowMs).toISOString(),customer=email.toLowerCase(),values=requestValues(data);
+  const result = await db.prepare(`INSERT INTO session_requests
        (customer_email, status, recipe_ids, dishes, people, package_name, price_cents, address, city, windows, access_notes, kitchen_notes, policy_accepted_at, created_at, updated_at)
-       VALUES (?, 'requested', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .bind(
-      email.toLowerCase(),
-      JSON.stringify(data.recipeIds),
-      JSON.stringify(data.dishes),
-      data.people,
-      data.packageName,
-      data.priceCents,
-      data.address,
-      data.city,
-      JSON.stringify(data.windows),
-      data.accessNotes,
-      data.kitchenNotes,
-      now,
-      now,
-      now,
-    )
-    .run();
-  return (await getRequest(Number(result.meta.last_row_id)))!;
+       SELECT ?, 'requested', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+       WHERE NOT EXISTS (SELECT 1 FROM session_requests WHERE ${sameRequest})`)
+    .bind(customer,...values,now,now,now,customer,new Date(nowMs-REQUEST_RETRY_MS).toISOString(),...values).run();
+  if(result.meta.changes===1){
+    const inserted=await getRequest(Number(result.meta.last_row_id));
+    if(!inserted)throw new Error("New request unavailable; refresh your account before retrying.");
+    return {...inserted,newlyCreated:true};
+  }
+  const prior=await findRecentRequest(customer,data,nowMs);
+  if(!prior)throw new Error("Request state changed; refresh your account before retrying.");
+  return {...prior,newlyCreated:false};
 }
 
 export async function getRequest(id: number) {
@@ -135,16 +142,25 @@ const COLUMNS = {
 const JSON_FIELDS = new Set(["recipeIds", "dishes", "windows", "suggestedTimes"]);
 
 /** Update only the fields given. */
-export async function patchRequest(id: number, patch: Partial<Record<keyof typeof COLUMNS, unknown>>, expectedUpdatedAt?: string, cancelVisitId?: number) {
+export async function patchRequest(id: number, patch: Partial<Record<keyof typeof COLUMNS, unknown>>, expectedUpdatedAt?: string, cancelVisitId?: number, cancelVisitVersion?: string) {
   const keys = (Object.keys(patch) as (keyof typeof COLUMNS)[]).filter((k) => k in COLUMNS);
   if (keys.length) {
     const db = database();
     const now = new Date(Math.max(Date.now(), expectedUpdatedAt ? Date.parse(expectedUpdatedAt) + 1 : 0)).toISOString();
-    const update = db.prepare(`UPDATE session_requests SET ${keys.map((k) => `${COLUMNS[k]} = ?`).join(", ")}, updated_at = ? WHERE id = ?${expectedUpdatedAt === undefined ? "" : " AND updated_at = ?"} AND NOT EXISTS (SELECT 1 FROM schedule_events WHERE id = session_requests.schedule_event_id AND status = 'completed')`)
+    const update = db.prepare(`UPDATE session_requests SET ${keys.map((k) => `${COLUMNS[k]} = ?`).join(", ")}, updated_at = ? WHERE id = ?${expectedUpdatedAt === undefined ? "" : " AND updated_at = ?"} AND NOT EXISTS (SELECT 1 FROM schedule_events WHERE id = session_requests.schedule_event_id AND status IN ('completed','shopping','in-progress'))`)
       .bind(...keys.map((k) => (JSON_FIELDS.has(k) ? JSON.stringify(patch[k]) : patch[k])), now, id, ...(expectedUpdatedAt === undefined ? [] : [expectedUpdatedAt]));
-    const result = cancelVisitId
-      ? (await db.batch([update, db.prepare("UPDATE schedule_events SET status = 'cancelled', updated_at = ? WHERE id = ? AND status != 'completed' AND changes() = 1").bind(now, cancelVisitId)]))[0]
-      : await update.run();
+    let result;
+    if (cancelVisitId) {
+      const visit=await db.prepare("SELECT updated_at FROM schedule_events WHERE id=? AND request_id=?").bind(cancelVisitId,id).first<{updated_at:string}>();
+      if (!visit || (cancelVisitVersion!==undefined&&visit.updated_at!==cancelVisitVersion)) return null;
+      // Verify both linked row versions before updating either. The request then changes only if the visit write succeeded.
+      const cancel=db.prepare(`UPDATE schedule_events SET status='cancelled',updated_at=? WHERE id=? AND request_id=? AND updated_at=? AND status IN ('scheduled','confirmed') AND EXISTS
+        (SELECT 1 FROM session_requests WHERE id=? AND schedule_event_id=?${expectedUpdatedAt===undefined?"":" AND updated_at=?"})`)
+        .bind(now,cancelVisitId,id,visit.updated_at,id,cancelVisitId,...(expectedUpdatedAt===undefined?[]:[expectedUpdatedAt]));
+      const linkedUpdate=db.prepare(`UPDATE session_requests SET ${keys.map(k=>COLUMNS[k]+" = ?").join(", ")},updated_at=? WHERE id=?${expectedUpdatedAt===undefined?"":" AND updated_at=?"} AND changes()=1`)
+        .bind(...keys.map(k=>JSON_FIELDS.has(k)?JSON.stringify(patch[k]):patch[k]),now,id,...(expectedUpdatedAt===undefined?[]:[expectedUpdatedAt]));
+      const batch=await db.batch([cancel,linkedUpdate]);if(!batch.every(x=>x.meta.changes===1))return null;result=batch[1];
+    } else result=await update.run();
     if (!result.meta.changes) return null;
   }
   return getRequest(id);

@@ -34,6 +34,8 @@ export async function GET() {
         receiptUrl: p.receiptUrl,
         createdAt: p.createdAt,
         paidAt: p.paidAt,
+        receiptNoticeState:p.receiptNoticeState,
+        invoiceNoticeState:p.invoiceNoticeState,
       })),
     },
     { headers: noStore },

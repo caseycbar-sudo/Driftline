@@ -20,11 +20,13 @@ type Payment = {
   error: string;
   createdAt: string;
   paidAt: string;
+  receiptNoticeState?:string;
+  invoiceNoticeState?:string;
 };
 type CustomerCard = { email: string; name: string; card: string; autopay: boolean };
 type Unbilled = { id: number; serviceDate: string; household: string; customerEmail: string; packageName: string; groceryCents: number };
 type Data = { configured: boolean; environment: string; payments: Payment[]; unbilled: Unbilled[]; customers: CustomerCard[] };
-type Action = "retry" | "approve" | "check" | "cancel" | "mark_paid" | "mark_failed";
+type Action = "retry" | "approve" | "check" | "cancel" | "mark_paid" | "mark_failed" | "notice";
 type Pkg = { name: string; portions: number; price: string; note: string; featured: boolean };
 type TierForm = { key: string; name: string; perPortion: string };
 type MenuForm = { enabled: boolean; visitFee: string; extraEntree: string; tiers: TierForm[]; categoryTier: Record<string, string>; dishTier: Record<string, string> };
@@ -58,9 +60,11 @@ const LABEL: Record<string, string> = {
   processing: "Processing",
   failed: "Declined",
   unknown: "Not confirmed",
-  link_sent: "Invoice sent",
+  link_sent: "Invoice ready",
   canceled: "Cancelled",
 };
+
+const noticeLabel=(state:string|undefined)=>({accepted:"Provider accepted email (inbox not verified)",pending:"Email not yet attempted",sending:"Email attempt in progress or uncertain; review before resending",unknown:"Email acceptance not confirmed; review before resending",legacy_untracked:"Email delivery not recorded for this historical item"} as Record<string,string>)[state??"legacy_untracked"]??"Email status unavailable";
 
 /** Owner dashboard: who owes what, what's been paid, pay links, and prices. */
 export default function BillingManager() {
@@ -121,9 +125,10 @@ export default function BillingManager() {
     setBusy(0);
     if (!response.ok) setMessage(body.error || "That didn't work. Try again.");
     else if (action === "retry" || action === "approve") setMessage(body.result?.message || "Done.");
-    else if (action === "check") setMessage(body.payment?.status === "paid" ? "Paid!" : "Not paid yet.");
+    else if (action === "check") setMessage(body.payment?.status === "paid" ? "Paid." : body.payment?.status==="unknown"?"Payment not confirmed. Review the provider result before issuing another charge.":"Not paid yet.");
     else if (action === "mark_paid") setMessage("Marked paid.");
-    else if (action === "mark_failed") setMessage("Marked failed. You can retry it now.");
+    else if (action === "mark_failed") setMessage("Marked failed after reconciliation. Review before retrying.");
+    else if(action==="notice")setMessage(noticeLabel(body.payment?.kind==="pay_link"?body.payment?.invoiceNoticeState:body.payment?.receiptNoticeState));
     else setMessage("Cancelled.");
     load();
   }
@@ -164,13 +169,13 @@ export default function BillingManager() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ action: "pay_link", ...link }),
     });
-    const body = (await response.json().catch(() => ({}))) as { error?: string };
+    const body = (await response.json().catch(() => ({}))) as { error?: string;payment?:Payment };
     setSending(false);
     if (!response.ok) {
       setMessage(body.error || "Couldn't create the pay link.");
       return;
     }
-    setMessage(`Pay link emailed to ${link.customerEmail}.`);
+    setMessage(`Pay link created for ${link.customerEmail}. ${noticeLabel(body.payment?.invoiceNoticeState)}.`);
     setLink(blankLink);
     load();
   }
@@ -260,6 +265,7 @@ export default function BillingManager() {
                     {LABEL[p.status] ?? p.status}
                     {p.error ? `: ${p.error}` : ""}
                   </em>
+                  {p.kind==="pay_link"?<small>{noticeLabel(p.invoiceNoticeState)}</small>:null}
                 </div>
                 <div className="billing-row-actions">
                   {p.kind === "visit_charge" && p.groceryCents ? (
@@ -292,9 +298,10 @@ export default function BillingManager() {
                       </button>
                     </>
                   ) : null}
+                  {p.kind==="pay_link"&&p.status==="link_sent"&&p.invoiceNoticeState==="pending"?<button disabled={busy===p.id} onClick={()=>act(p,"notice")}>Recover unsent email</button>:null}
                   {p.kind === "pay_link" && ["link_sent", "unknown"].includes(p.status) ? (
                     <>
-                      <a href={p.linkUrl.startsWith("https://") ? p.linkUrl : undefined} target="_blank" rel="noreferrer">
+                      <a href={p.status==="link_sent"&&p.linkUrl.startsWith("https://") ? p.linkUrl : undefined} target="_blank" rel="noreferrer">
                         Open link
                       </a>
                       <button disabled={!data?.configured || busy === p.id} onClick={() => act(p, "check")}>
@@ -409,9 +416,11 @@ export default function BillingManager() {
                     <span>
                       {p.customerEmail} · {day(p.paidAt)}
                     </span>
+                    <small>{noticeLabel(p.kind==="visit_charge"?p.receiptNoticeState:p.invoiceNoticeState)}</small>
                   </div>
                   <div className="billing-row-actions">
                     <b>{money(p.amountCents)}</b>
+                    {p.kind==="visit_charge"&&p.receiptNoticeState==="pending"?<button disabled={busy===p.id} onClick={()=>act(p,"notice")}>Recover unsent receipt email</button>:null}
                     {p.receiptUrl.startsWith("https://") ? (
                       <a href={p.receiptUrl} target="_blank" rel="noreferrer">
                         Square receipt

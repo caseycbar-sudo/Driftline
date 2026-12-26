@@ -4,17 +4,20 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import "./portal.css";
 import "./ChefWork.css";
 import VisitCompletion from "./VisitCompletion";
+import {addCalendarDays,canWorkVisit} from "./chef-workflow";
 import { oregonLongDate, oregonToday } from "../oregon-time";
 
 type Job = {
   id: number;
   updatedAt: string;
+  chefResponse?: string;
+  serviceType?: string;
   serviceDate: string;
   startTime: string;
   endTime: string;
   household: string;
   dishes: string[];
-  dishDetails: { title: string; ingredients: string[]; allergens: string[] }[];
+  dishDetails: { title: string; ingredients: string[]; allergens: string[]; allergensKnown?: boolean }[];
   customer: { phone: string; dietaryNeeds: string; foodsToAvoid: string } | null;
   packageName: string;
   location: string;
@@ -32,8 +35,6 @@ type Entry = {
   mileageHundredths: number;
 };
 type View = "Today" | "Time & Mileage" | "Earnings";
-const dateKey = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const money = (cents: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
     cents / 100,
@@ -63,15 +64,11 @@ export default function ChefWork({ view }: { view: View }) {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(""),
     [miles, setMiles] = useState(""),
-    [mileNote, setMileNote] = useState("Approved travel");
+    [mileNote, setMileNote] = useState("Approved travel"), [receipt,setReceipt]=useState<{id:number;message:string}|null>(null);
   const today = oregonToday(),
     range = useMemo(() => {
-      const start = new Date();
-      start.setDate(start.getDate() - 90);
-      const end = new Date();
-      end.setDate(end.getDate() + 90);
-      return { start: dateKey(start), end: dateKey(end) };
-    }, []);
+      return { start: addCalendarDays(today,-90), end: addCalendarDays(today,90) };
+    }, [today]);
   const load = useCallback(async () => {
     setError("");
     try {
@@ -100,13 +97,15 @@ export default function ChefWork({ view }: { view: View }) {
   }, [range]);
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timer);
+    const refresh=()=>{if(document.visibilityState==="visible")void load()}; window.addEventListener("focus",refresh); document.addEventListener("visibilitychange",refresh);
+    return () => {window.clearTimeout(timer);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh)};
   }, [load]);
   async function toggle(
     activityType: string,
     scheduleEventId = 0,
     label = activityType,
   ) {
+    if(scheduleEventId&&!jobs.some(job=>job.id===scheduleEventId&&canWorkVisit(job))){setError("Accept this visit before starting work.");return;}
     if (
       activityType === "job" &&
       jobs.find((job) => job.id === scheduleEventId)?.status === "in-progress"
@@ -127,13 +126,14 @@ export default function ChefWork({ view }: { view: View }) {
           action: "toggle",
           activityType,
           scheduleEventId,
+          expectedUpdatedAt: jobs.find(job=>job.id===scheduleEventId)?.updatedAt,
           label,
         }),
       });
-      if (!response.ok) throw new Error();
+      if (!response.ok) {const detail=await response.json() as {error?:string};throw new Error(detail.error||"That work event was not saved.");}
       await load();
-    } catch {
-      setError("That work event was not saved. Please try again.");
+    } catch(reason) {
+      setError(reason instanceof Error?reason.message:"That work event was not saved. Please try again.");
     } finally {
       setBusy("");
     }
@@ -240,7 +240,7 @@ export default function ChefWork({ view }: { view: View }) {
                 </section>
                 {job.customer && (job.customer.phone || job.customer.dietaryNeeds || job.customer.foodsToAvoid) ? <section className="job-customer-notes"><small>CUSTOMER DETAILS</small>{job.customer.phone ? <a href={`tel:${job.customer.phone}`}>{job.customer.phone}</a> : null}{job.customer.dietaryNeeds ? <p><b>Dietary needs:</b> {job.customer.dietaryNeeds}</p> : null}{job.customer.foodsToAvoid ? <p><b>Avoid:</b> {job.customer.foodsToAvoid}</p> : null}</section> : null}
                 {job.dishDetails.length ? (
-                  <div className="today-menu"><small>MENU &amp; SHOPPING LIST</small>{job.dishDetails.map(dish => <details key={dish.title} open><summary>{dish.title}{dish.allergens.length ? <em>Allergens: {dish.allergens.join(", ")}</em> : null}</summary>{dish.ingredients.length ? <ul>{dish.ingredients.map((ingredient,index) => <li key={`${dish.title}-${index}`}>{ingredient}</li>)}</ul> : <p>Ingredient details need confirmation before shopping.</p>}</details>)}</div>
+                  <div className="today-menu"><small>MENU &amp; SHOPPING LIST</small>{job.dishDetails.map(dish => <details key={dish.title} open><summary>{dish.title}{dish.allergensKnown!==true?<em>Allergens not checked</em>:dish.allergens.length ? <em>Allergens: {dish.allergens.join(", ")}</em> : <em>No listed major allergens</em>}</summary>{dish.ingredients.length ? <ul>{dish.ingredients.map((ingredient,index) => <li key={`${dish.title}-${index}`}>{ingredient}</li>)}</ul> : <p>Ingredient details need confirmation before shopping.</p>}</details>)}</div>
                 ) : (
                   <p className="real-empty">
                     No dishes have been attached to this job yet. Contact operations before shopping.
@@ -253,7 +253,7 @@ export default function ChefWork({ view }: { view: View }) {
                 ) : null}
                 <footer>
                   <button
-                    disabled={!!busy || job.status === "completed"}
+                    disabled={!!busy || !canWorkVisit(job) || job.status==="in-progress"}
                     onClick={() => toggle("shopping", job.id)}
                   >
                     {open("shopping", job.id)
@@ -262,7 +262,7 @@ export default function ChefWork({ view }: { view: View }) {
                   </button>
                   <button
                     className="solid"
-                    disabled={!!busy || job.status === "completed"}
+                    disabled={!!busy || !canWorkVisit(job) || job.status==="in-progress" || Boolean(open("shopping",job.id)) || job.serviceDate>today}
                     onClick={() => toggle("job", job.id)}
                   >
                     {job.status === "completed"
@@ -272,12 +272,15 @@ export default function ChefWork({ view }: { view: View }) {
                         : "Arrive & start job"}
                   </button>
                 </footer>
-                {job.status === "in-progress" ? (
+                {receipt?.id===job.id?<p className="field-completion-receipt" role="status">{receipt.message}</p>:null}
+                {canWorkVisit(job)&&job.status === "in-progress" ? (
                   <VisitCompletion
                     eventId={job.id}
                     visitVersion={job.updatedAt}
                     household={job.household}
                     dishes={job.dishes}
+                    mealPrep={(job.serviceType??"meal_prep")==="meal_prep"}
+                    onCompleted={message=>setReceipt({id:job.id,message})}
                     onSaved={load}
                   />
                 ) : null}

@@ -62,3 +62,59 @@
 .job-workspace-top nav a { display: inline-flex; align-items: center; min-height: 44px; color: #17323e; font-weight: bold; }
 .job-workspace [id] { scroll-margin-top: 180px; }
 @media (max-width:700px) { .job-workspace-top { top: 64px; } }
+
+/* Chef workspace only: match Driftline's navy/white coastal palette and make
+   controls usable on a phone in the kitchen. Printed 3x2 labels remain intact. */
+.field-app{background:#f4f7f8;color:#122e3c}
+.field-app .field-top{background:#122e3c;gap:12px}
+.field-app .field-top>a:first-child{flex-shrink:0}
+.field-app .field-top>div{min-width:0}
+.field-app .field-top small{font-size:12px;color:#e4edf0;overflow-wrap:anywhere}
+.field-app .field-top strong{font-size:16px;color:#fff;overflow-wrap:anywhere}
+.field-app .field-refresh,.field-app .staff-signout{min-height:44px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #9aacb5;background:#fff;color:#122e3c!important;border-radius:4px;padding:7px 12px;white-space:nowrap;font-size:13px;font-weight:700;text-decoration:none;width:auto;flex-shrink:0}
+.field-app .field-refresh:disabled{opacity:.65}
+.field-app .field-content,.field-app .job-workspace-body{background:#f4f7f8}
+.field-app .field-welcome>small,.field-app .field-route header small,.field-app .job-hero small,.field-app .job-menu>header small,.field-app .job-action-card small,.field-app .job-note small,.field-app .grocery-progress small,.field-app .job-start small{font-size:12px;color:#80533f}
+.field-app .job-hero small{color:#f1d3b8}
+.field-app .field-welcome p,.field-app .field-clock p,.field-app .field-job-card p,.field-app .field-job-card div>small,.field-app .job-note p,.field-app .job-alert p,.field-app .job-menu>header p,.field-app .job-start p,.field-app .field-empty,.field-app .field-error{font-size:15px;color:#344c59;line-height:1.5}
+.field-app .field-error{background:#fff0e6;color:#762f1d;border-left-color:#a95739}
+.field-app .field-clock small,.field-app .field-job-card time small,.field-app .field-job-card>b,.field-app .worker-dish summary small,.field-app .worker-dish summary b,.field-app .dish-reference p{font-size:12px;color:#344c59}
+.field-app .worker-dish summary b{color:#873622}
+.field-app .field-pill{font-size:11px;background:#e6edf1;color:#122e3c}
+.field-app .field-pill.in-progress{background:#dce9ef;color:#24475b}
+.field-app .field-pill.completed{background:#e6edf1;color:#122e3c}
+.field-app .field-pill.shopping{background:#f8e6cc;color:#684229}
+.field-app .field-clock button,.field-app .grocery-progress button,.field-app .job-start button,.field-app .job-workspace-top button,.field-app .job-directions,.field-app .portion-adjuster button,.field-app .running-late button,.field-app .late-options button,.field-app .job-workspace-top nav a{min-height:44px;min-width:44px;font-size:14px}
+.field-app .field-clock button.primary,.field-app .job-start button,.field-app .grocery-progress button,.field-app .job-directions{background:#122e3c;color:#fff!important;border-color:#122e3c}
+.field-app .field-nav{background:#fff;border-color:#d1dce1;padding-bottom:max(6px,env(safe-area-inset-bottom))}
+.field-app .field-nav button{font-size:13px;min-height:44px;color:#47616e}
+.field-app .field-nav button.active{color:#122e3c;background:#e7edf0}
+.field-app .job-workspace-top{background:#f4f7f8}
+.field-app .job-workspace-top button{color:#122e3c}
+.field-app .job-progress>div{font-size:12px;color:#47616e}
+.field-app .job-progress .current{color:#80533f}
+.field-app .job-note{background:#eef3f5;border-left-color:#122e3c}
+.field-app .job-alert{background:#fff4e5;border-left-color:#a95739}
+.field-app .worker-ingredients li,.field-app .worker-dish-body ol li,.field-app .dish-reference p{font-size:15px;line-height:1.5;color:#344c59}
+.field-app .dish-reference article{background:#eef3f5;border-top-color:#122e3c}
+.field-app .grocery-progress strong{font-size:18px}
+.field-app .field-completion-receipt{background:#e8f1f4;color:#122e3c;border-left:4px solid #122e3c;padding:16px;font-size:16px;line-height:1.5;margin:14px auto;max-width:1072px}
+.field-app button:focus-visible,.field-app a:focus-visible,.field-app input:focus-visible,.field-app textarea:focus-visible,.field-app select:focus-visible,.field-app summary:focus-visible{outline:3px solid #80533f;outline-offset:2px}
+.field-app .job-workspace-body :is(input:not([type=checkbox]),select,textarea){font-size:16px;min-width:0;max-width:100%;min-height:44px}
+.field-app .job-workspace-body :is(button,summary){touch-action:manipulation}
+@media(max-width:700px){
+ .field-app .field-top{gap:7px;padding:0 10px}
+ .field-app .field-top>a:first-child{width:72px}
+ .field-app .field-top>div{flex:1;text-align:left}
+ .field-app .field-top small{display:none}
+ .field-app .field-top strong{font-size:13px}
+ .field-app .field-refresh,.field-app .staff-signout{font-size:12px;padding:5px 7px}
+ .field-app .field-job-card h3{font-size:18px;overflow-wrap:anywhere}
+ .field-app .field-job-card div,.field-app .worker-dish summary>div{min-width:0;overflow-wrap:anywhere}
+ .field-app .job-progress>div{font-size:11px}
+ .field-app .job-workspace-top nav{gap:8px}
+}
+
+body:has(.field-app) .account-badge{display:none}
+.field-app .field-account-security{display:flex;justify-content:flex-end;margin:0 0 4px;font-size:13px}
+.field-app .field-account-security a{min-height:44px;display:inline-flex;align-items:center;color:#122e3c;text-decoration:underline;font-weight:700}

@@ -30,7 +30,7 @@ export default function StaffAccessPending({
         </p>
         <p>
           If you should have access, ask a Driftline administrator to add this
-          exact email under <b>People</b> in the admin workspace.
+          exact email under <b>Staff</b> in the admin workspace.
         </p>
         <div>
           <Link href="/account">Return to customer account</Link>

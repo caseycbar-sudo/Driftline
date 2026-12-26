@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 type Dish = {
   title: string;
@@ -28,8 +28,8 @@ export default function ChefSchedule() {
     [error, setError] = useState(""),
     [open, setOpen] = useState<number | null>(null),
     [checked, setChecked] = useState<Record<string, boolean>>({});
-  useEffect(() => {
-    fetch("/api/chef/schedule")
+  const load=useCallback(() => {
+    fetch("/api/chef/schedule",{cache:"no-store"})
       .then(async (response) => {
         if (response.status === 401 || response.status === 403) {
           window.location.href = "/signin?return_to=%2Fchef%2Fworkspace";
@@ -40,11 +40,13 @@ export default function ChefSchedule() {
       })
       .then((data: Job[]) => {
         setJobs(data);
-        setOpen(data[0]?.id ?? null);
+        setOpen(previous=>data.some(job=>job.id===previous)?previous:data[0]?.id??null);
+        setError("");
       })
       .catch((reason) => setError(reason.message))
       .finally(() => setLoading(false));
   }, []);
+  useEffect(()=>{const timer=window.setTimeout(load,0);const refresh=()=>{if(document.visibilityState==="visible")load()};window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",refresh);return()=>{window.clearTimeout(timer);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh)}},[load]);
   const next = useMemo(() => jobs[0], [jobs]);
   if (loading)
     return <div className="chef-schedule-state">Loading upcoming jobs…</div>;
@@ -55,8 +57,7 @@ export default function ChefSchedule() {
         <div>
           <h1>Upcoming jobs</h1>
           <p>
-            Your assigned visits, menus, and shopping lists for the next 90
-            days.
+            Your assigned visits and menu preview for the next 90 days. Use the chef workspace for the consolidated shopping list and current quantities.
           </p>
         </div>
         {next ? (
@@ -89,6 +90,7 @@ export default function ChefSchedule() {
                 <article key={job.id} className={expanded ? "open" : ""}>
                   <button
                     className="chef-job-head"
+                    aria-expanded={expanded}
                     onClick={() => setOpen(expanded ? null : job.id)}
                   >
                     <time>
@@ -161,7 +163,7 @@ export default function ChefSchedule() {
                               {dish.ingredients.length ? (
                                 <ul>
                                   {dish.ingredients.map((ingredient, index) => {
-                                    const key = `${job.id}-${dish.title}-${index}`;
+                                    const key = JSON.stringify([job.id,job.serviceDate,dish.title,dish.ingredients,ingredient,index]);
                                     return (
                                       <li key={key}>
                                         <label>

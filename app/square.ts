@@ -158,6 +158,9 @@ export type SquarePayment = {
   order_id?: string;
   reference_id?: string;
   amount_money?: { amount: number; currency: string };
+  total_money?: { amount: number; currency: string };
+  location_id?: string;
+  customer_id?: string;
 };
 
 /** Charge a saved card. The idempotency key makes a retried request safe: Square charges at most once per key. */
@@ -208,7 +211,7 @@ export async function deletePaymentLink(linkId: string) {
 }
 
 export async function retrieveOrder(orderId: string) {
-  return call<{ order: { id: string; state?: string; tenders?: { id: string; payment_id?: string }[] } }>(
+  return call<{ order: { id: string; state?: string; location_id?: string; total_money?: { amount: number; currency: string }; tenders?: { id: string; payment_id?: string }[] } }>(
     "GET",
     `/v2/orders/${encodeURIComponent(orderId)}`,
   );

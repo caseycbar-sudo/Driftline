@@ -183,3 +183,15 @@ export async function listUnbilledVisits(sinceDate: string) {
     groceryCents: Number(r.grocery_cents ?? 0),
   }));
 }
+
+/** Separate notification CAS: never mutate a money-state version just to record a mail delivery attempt. */
+export type PaymentNoticeKind="receipt"|"invoice";
+export async function claimPaymentNotice(id:number,kind:PaymentNoticeKind){
+  const state=kind==="receipt"?"receipt_notice_state":"invoice_notice_state",at=kind==="receipt"?"receipt_notice_at":"invoice_notice_at",status=kind==="receipt"?"paid":"link_sent";
+  const claimTime=now();const result=await getDb().$client.prepare(`UPDATE payments SET ${state}='sending',${at}=? WHERE id=? AND kind=? AND status=? AND ${state}='pending'`).bind(claimTime,id,kind==="receipt"?"visit_charge":"pay_link",status).run();
+  if(!result.meta.changes)return null;const payment=await getPayment(id);return payment?{payment,claimTime}:null;
+}
+export async function finishPaymentNotice(id:number,kind:PaymentNoticeKind,claimTime:string,accepted:boolean){
+  const state=kind==="receipt"?"receipt_notice_state":"invoice_notice_state",at=kind==="receipt"?"receipt_notice_at":"invoice_notice_at";
+  await getDb().$client.prepare(`UPDATE payments SET ${state}=?,${at}=? WHERE id=? AND ${state}='sending' AND ${at}=?`).bind(accepted?"accepted":"unknown",now(),id,claimTime).run();
+}

@@ -129,6 +129,8 @@ export const visitCompletions = sqliteTable("visit_completions", {
   appliancesOff: integer("appliances_off", { mode: "boolean" }).notNull().default(false),
   notes: text("notes").notNull().default(""),
   completedAt: text("completed_at").notNull(),
+  /** True only when the chef explicitly confirmed labels on the new completion form. */
+  labelsConfirmed: integer("labels_confirmed", {mode:"boolean"}).notNull().default(false),
 });
 
 export const visitPhotos = sqliteTable("visit_photos", {
@@ -276,6 +278,12 @@ export const payments = sqliteTable("payments", {
   idempotencyKey: text("idempotency_key").notNull(),
   /** The saved card the current idempotency key was sent with; a resend must use the same one. */
   cardId: text("card_id").notNull().default(""),
+  /** Frozen provider customer for an exact same-key replay. */
+  squareCustomerId: text("square_customer_id").notNull().default(""),
+  receiptNoticeState: text("receipt_notice_state").notNull().default("legacy_untracked"),
+  receiptNoticeAt: text("receipt_notice_at").notNull().default(""),
+  invoiceNoticeState: text("invoice_notice_state").notNull().default("legacy_untracked"),
+  invoiceNoticeAt: text("invoice_notice_at").notNull().default(""),
   /** sandbox | production: which Square this row belongs to. "" = recorded before this was tracked. */
   environment: text("environment").notNull().default(""),
   squarePaymentId: text("square_payment_id").notNull().default(""),
@@ -409,3 +417,45 @@ export const requestMessages = sqliteTable(
   },
   (table) => [index("request_messages_request_idx").on(table.requestId)],
 );
+
+/** Applicant contact and review state only. No payroll, identity or tax document contents. */
+export const chefApplications = sqliteTable("chef_applications", {
+  id:integer("id").primaryKey({autoIncrement:true}),
+  fullName:text("full_name").notNull(),
+  email:text("email").notNull(),
+  phone:text("phone").notNull().default(""),
+  town:text("town").notNull(),
+  experience:text("experience").notNull(),
+  availability:text("availability").notNull(),
+  status:text("status").notNull().default("pending"),
+  reviewedBy:text("reviewed_by").notNull().default(""),
+  reviewedAt:text("reviewed_at").notNull().default(""),
+  classification:text("classification").notNull().default("unreviewed"),
+  classificationReviewedBy:text("classification_reviewed_by").notNull().default(""),
+  classificationReviewedAt:text("classification_reviewed_at").notNull().default(""),
+  taxDocumentStatus:text("tax_document_status").notNull().default("not_reviewed"),
+  taxStatusReviewedBy:text("tax_status_reviewed_by").notNull().default(""),
+  taxStatusReviewedAt:text("tax_status_reviewed_at").notNull().default(""),
+  credentialsStatus:text("credentials_status").notNull().default("not_reviewed"),
+  orientationStatus:text("orientation_status").notNull().default("not_started"),
+  createdAt:text("created_at").notNull(),
+  updatedAt:text("updated_at").notNull(),
+},table=>[index("chef_applications_status_created_idx").on(table.status,table.createdAt),index("chef_applications_email_created_idx").on(table.email,table.createdAt)]);
+
+/** Isolated local accounting adapter only. No QuickBooks or payment credentials or calls. */
+export const accountingMockOutbox = sqliteTable("accounting_mock_outbox", {
+  sourceId: text("source_id").primaryKey(),
+  fingerprint: text("fingerprint").notNull(),
+  payload: text("payload").notNull(),
+  status: text("status").notNull().default("pending"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+/** The independent fake destination persists one record per evidence ID. */
+export const accountingMockDestination = sqliteTable("accounting_mock_destination", {
+  sourceId: text("source_id").primaryKey(),
+  fingerprint: text("fingerprint").notNull(),
+  payload: text("payload").notNull(),
+  destinationId: text("destination_id").notNull().unique(),
+  createdAt: text("created_at").notNull(),
+});
